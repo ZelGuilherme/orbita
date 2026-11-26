@@ -76,8 +76,8 @@ try {
   await b.goto(`${BASE}#/sala/${code}`);
   await b.getByRole('button', { name: /Entrar na órbita/ }).click();
   await b.waitForSelector('.call-controls', { timeout: 30_000 });
-  await a.waitForSelector('.orbit3d canvas, .orbit', { timeout: 30_000 });
-  log('sala e chamada ok (3D:', await a.locator('.orbit3d canvas').count(), ')');
+  await a.waitForSelector('.orbit-rings', { timeout: 30_000 });
+  log('sala e chamada ok');
   await b.getByRole('button', { name: 'Iniciar live' }).last().click();
   await b.getByRole('button', { name: /Escolher o que transmitir/ }).click();
   await a.getByRole('button', { name: /Assistir live/ }).first().click();

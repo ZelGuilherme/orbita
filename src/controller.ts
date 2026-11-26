@@ -28,7 +28,7 @@ import {
   type KeyAction,
 } from './lib/keybinds';
 import { mentionsName } from './lib/markdown';
-import { randomOrbit, type OrbitStyle } from './lib/orbitPath';
+import { randomOrbit } from './lib/orbitPath';
 import { MediaEngine, type LiveOptions, type LiveSurface, type MediaEvents } from './lib/media';
 import { openPeer, PeerOpenError } from './lib/peer';
 import { peekRoom } from './lib/fixedPeek';
@@ -50,7 +50,6 @@ import {
   saveVolumes,
   SYNCED_KEYS,
   validAvatar,
-  type OrbitView,
   type Profile,
   type Settings,
   savePen,
@@ -625,7 +624,7 @@ export async function shareInvite() {
 /** Grava as preferências da interface (chat, lista de pessoas, faixa de planetas, 3D). */
 function persistUi() {
   const s = getApp();
-  saveUiPrefs({ chatOpen: s.chatOpen, chatWidth: s.chatWidth, orbitHidden: s.orbitHidden, orbitView: s.orbitView, peopleWidth: s.peopleWidth, peopleHidden: s.peopleHidden, fxBarHidden: s.fxBarHidden });
+  saveUiPrefs({ chatOpen: s.chatOpen, chatWidth: s.chatWidth, orbitHidden: s.orbitHidden, peopleWidth: s.peopleWidth, peopleHidden: s.peopleHidden, fxBarHidden: s.fxBarHidden });
 }
 
 /** Minimiza ou mostra a barra de laser/lápis da live (fica salvo). Minimizando, a ferramenta desliga. */
@@ -634,14 +633,6 @@ export function setFxBarHidden(fxBarHidden: boolean) {
   persistUi();
 }
 
-/** Como a órbita aparece: 3D, 2D (órbita plana) ou todos numa linha (fica salvo). */
-export function setOrbitView(orbitView: OrbitView) {
-  setApp({ orbitView });
-  persistUi();
-}
-
-/** Arrastei o meu planeta: a órbita nova fica no perfil e vai para todo mundo. */
-export const setMyOrbit = (orbit: OrbitStyle) => updateProfile({ orbit });
 
 export function setChatOpen(chatOpen: boolean) {
   setApp((s) => ({ chatOpen, unread: chatOpen ? 0 : s.unread, mentions: chatOpen ? 0 : s.mentions }));

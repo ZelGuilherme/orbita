@@ -1,5 +1,4 @@
 import { useId } from 'react';
-import { useReducedMotion } from './ui';
 
 /**
  * O logo: um planeta no centro com outros planetas orbitando.
@@ -7,7 +6,7 @@ import { useReducedMotion } from './ui';
  * passarem por trás do planeta na metade de cima da órbita e na frente na de baixo.
  */
 
-type Moon = { orbit: number; r: number; dur: number; begin: number; t: number; stops: [string, string, string] };
+type Moon = { orbit: number; r: number; t: number; stops: [string, string, string] };
 type Config = { planet: number; orbits: Array<{ rx: number; ry: number }>; moons: Moon[] };
 
 const CYAN: [string, string, string] = ['#cffafe', '#22d3ee', '#0e5566'];
@@ -21,9 +20,9 @@ const LARGE: Config = {
     { rx: 184, ry: 62 },
   ],
   moons: [
-    { orbit: 0, r: 17, dur: 11, begin: 0, t: 0.62, stops: CYAN },
-    { orbit: 1, r: 12, dur: 17, begin: -6, t: 0.08, stops: PINK },
-    { orbit: 1, r: 8.5, dur: 17, begin: -14.5, t: 0.9, stops: GOLD },
+    { orbit: 0, r: 17, t: 0.62, stops: CYAN },
+    { orbit: 1, r: 12, t: 0.08, stops: PINK },
+    { orbit: 1, r: 8.5, t: 0.9, stops: GOLD },
   ],
 };
 
@@ -31,15 +30,12 @@ const SMALL: Config = {
   planet: 92,
   orbits: [{ rx: 170, ry: 58 }],
   moons: [
-    { orbit: 0, r: 30, dur: 9, begin: 0, t: 0.64, stops: CYAN },
-    { orbit: 0, r: 21, dur: 9, begin: -4.5, t: 0.1, stops: PINK },
+    { orbit: 0, r: 30, t: 0.64, stops: CYAN },
+    { orbit: 0, r: 21, t: 0.1, stops: PINK },
   ],
 };
 
 const TILT = 'rotate(-18 200 200)';
-
-const ellipsePath = (rx: number, ry: number) =>
-  `M ${200 - rx} 200 a ${rx} ${ry} 0 1 1 ${2 * rx} 0 a ${rx} ${ry} 0 1 1 ${-2 * rx} 0`;
 
 function pointAt(rx: number, ry: number, t: number) {
   const angle = Math.PI + 2 * Math.PI * t;
@@ -48,15 +44,12 @@ function pointAt(rx: number, ry: number, t: number) {
 
 interface OrbitLogoProps {
   size?: number;
-  animated?: boolean;
   className?: string;
   title?: string;
 }
 
-export function OrbitLogo({ size = 48, animated = false, className, title = 'Órbita' }: OrbitLogoProps) {
+export function OrbitLogo({ size = 48, className, title = 'Órbita' }: OrbitLogoProps) {
   const id = `o${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const reduce = useReducedMotion();
-  const animate = animated && !reduce;
   const small = size < 96;
   const cfg = small ? SMALL : LARGE;
   const stroke = small ? 10 : 3;
@@ -64,13 +57,6 @@ export function OrbitLogo({ size = 48, animated = false, className, title = 'Ór
   const moon = (m: Moon, i: number, layer: string) => {
     const orbit = cfg.orbits[m.orbit];
     const fill = `url(#${id}m${i})`;
-    if (animate) {
-      return (
-        <circle key={layer + i} r={m.r} fill={fill}>
-          <animateMotion dur={`${m.dur}s`} begin={`${m.begin}s`} repeatCount="indefinite" path={ellipsePath(orbit.rx, orbit.ry)} />
-        </circle>
-      );
-    }
     const p = pointAt(orbit.rx, orbit.ry, m.t);
     return <circle key={layer + i} cx={p.x} cy={p.y} r={m.r} fill={fill} />;
   };

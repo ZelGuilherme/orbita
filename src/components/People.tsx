@@ -204,7 +204,7 @@ function RoomMenu({ onClose }: { onClose: () => void }) {
 function InviteCard() {
   return (
     <div className="invite-card">
-      <OrbitLogo size={56} animated />
+      <OrbitLogo size={56} />
       <p>
         <b>Sua órbita está no ar!</b>
         <br />

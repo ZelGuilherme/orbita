@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import {
   ChevronUp,
   Crown,
@@ -47,40 +47,25 @@ import {
   unwatchLive,
   watchLive,
 } from '../controller';
-import { minFrameMs } from '../lib/activity';
 import { baseId } from '../lib/hub';
 import { comboLabel } from '../lib/keybinds';
 import { MAX_VOLUME, VOLUME_STEP, volumeLabel } from '../lib/playback';
 import type { Member, RoomState } from '../lib/protocol';
-import { hashColor, roomInitials } from '../lib/util';
-import { hasWebGL } from '../lib/webgl';
 import { setApp, useApp, voiceChannelOf } from '../store';
 import { canFloat, openFloating } from './Floating';
 import { FxBar, FxLayer } from './LiveFx';
 import { openMemberCard } from './MemberCard';
 import { Planet } from './Planet';
 import { ClipButton, RecordButton, RecordingNotice } from './Capture';
-import { OrbitModeSwitch, OrbitRings } from './OrbitViews';
+import { OrbitRings } from './OrbitViews';
 import { SoundButton } from './SoundPanel';
 import { ZoomStage } from './ZoomStage';
-import { cx, IconButton, useReducedMotion, VideoEl } from './ui';
+import { cx, IconButton, VideoEl } from './ui';
 
 const EMPTY: Member[] = [];
 
-/** A órbita em 3D só é baixada (three.js) quando aparece. */
-const Orbit3D = lazy(() => import('./Orbit3D'));
-
-/** A órbita do centro: 3D, 2D ou em anéis (escolha no canto; sem 3D no navegador, fica o 2D). */
-function OrbitView(props: { members: Member[]; room: RoomState; onPick: (member: Member, anchor: Element) => void; compact?: boolean }) {
-  const mode = useApp((s) => s.orbitView);
-  if (mode === 'line') return <OrbitRings {...props} />;
-  if (mode === '2d' || !hasWebGL()) return <OrbitStage {...props} />;
-  return (
-    <Suspense fallback={<OrbitStage {...props} />}>
-      <Orbit3D {...props} />
-    </Suspense>
-  );
-}
+/** A órbita do centro: host no meio e todo mundo parado em anéis em volta. */
+const OrbitView = OrbitRings;
 
 /** O que fica grande no centro: a escolhida (live ou câmera) ou, sem escolha, a live no ar. */
 function featuredOf(members: Member[], focus: string | null, meId: string | null): TileSpec | null {
@@ -193,212 +178,6 @@ function StageHeader({ room, count }: { room: RoomState; count: number }) {
 }
 
 // ───────────────────────── visão em órbita ─────────────────────────
-
-const TILT = 0.36;
-const TILT_COMPACT = 0.24;
-
-function geometry(w: number, h: number, n: number, compact: boolean) {
-  const minSide = Math.max(1, Math.min(w, h));
-  if (compact) {
-    // faixa baixa e larga embaixo da live: planetas menores e órbita bem achatada
-    const planet = Math.round(Math.max(28, Math.min(46, h / 4.6)));
-    const center = Math.round(Math.max(42, Math.min(72, h / 3.1)));
-    const maxRx = Math.max(planet * 2, Math.min(w / 2 - planet * 0.9 - 20, (h / 2 - planet * 0.75 - 12) / TILT_COMPACT));
-    const minRx = Math.min(maxRx, center * 0.62 + planet * 0.8);
-    return { planet, center, radii: [Math.max(minRx, maxRx * 0.9)], inner: n, tilt: TILT_COMPACT };
-  }
-  const planet = Math.round(Math.max(40, Math.min(68, minSide / 7.5)));
-  const center = Math.round(Math.max(72, Math.min(150, minSide / 3.6)));
-  // a órbita cabe na largura (com o nome embaixo do planeta) e na altura (achatada pela inclinação)
-  const maxRx = Math.max(planet * 2, Math.min(w / 2 - planet * 0.9 - 24, (h / 2 - planet * 0.8 - 30) / TILT));
-  const twoRings = n > 6;
-  const inner = twoRings ? Math.ceil(n * 0.4) : n;
-  const minRx = Math.min(maxRx, center * 0.62 + planet * 0.7);
-  const radii = twoRings ? [Math.max(minRx, maxRx * 0.62), Math.max(minRx * 1.3, maxRx)] : [Math.max(minRx, maxRx * 0.86)];
-  return { planet, center, radii, inner, tilt: TILT };
-}
-
-function place(g: ReturnType<typeof geometry>, i: number, n: number, t: number) {
-  const ring = i < g.inner ? 0 : 1;
-  const index = ring === 0 ? i : i - g.inner;
-  const count = Math.max(1, ring === 0 ? g.inner : n - g.inner);
-  const speed = ring === 0 ? 0.14 : -0.09;
-  const angle = (index / count) * Math.PI * 2 + t * speed + (ring ? 0.4 : 0);
-  const rx = g.radii[ring] ?? g.radii[0];
-  const depth = Math.sin(angle);
-  return {
-    x: Math.cos(angle) * rx,
-    y: depth * rx * g.tilt,
-    front: depth > 0,
-    scale: 0.8 + 0.2 * ((depth + 1) / 2),
-    opacity: 0.7 + 0.3 * ((depth + 1) / 2),
-  };
-}
-
-const transformOf = (p: ReturnType<typeof place>) =>
-  `translate(-50%, -50%) translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${p.scale.toFixed(3)})`;
-
-/** Câmera de alguém (a minha vem direto da câmera; a dos outros, da chamada). */
-function useCameraOf(member: Member | null): MediaStream | null {
-  const meId = useApp((s) => s.meId);
-  const local = useApp((s) => s.localCamera);
-  const remote = useApp((s) => (member ? s.voiceStreams[member.id] : undefined));
-  if (!member?.cameraOn) return null;
-  return member.id === meId ? local : (remote ?? null);
-}
-
-function OrbitPlanet({ member, size, host, speaking }: { member: Member; size: number; host?: boolean; speaking: boolean }) {
-  const meId = useApp((s) => s.meId);
-  const video = useCameraOf(member);
-  return (
-    <Planet
-      memberId={member.id}
-      name={member.name}
-      color={member.color}
-      size={size}
-      host={host}
-      speaking={speaking}
-      live={!!member.live}
-      video={video}
-      mirror={member.id === meId}
-    />
-  );
-}
-
-function OrbitStage({ members, room, onPick, compact = false }: { members: Member[]; room: RoomState; onPick: (member: Member, anchor: Element) => void; compact?: boolean }) {
-  const speaking = useApp((s) => s.speaking);
-  const reduce = useReducedMotion();
-  const ref = useRef<HTMLDivElement>(null);
-  const nodes = useRef(new Map<string, HTMLDivElement>());
-  const [box, setBox] = useState({ w: 0, h: 0 });
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const update = () => setBox({ w: el.clientWidth, h: el.clientHeight });
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  const center = members.find((m) => m.id === room.hostId) ?? null;
-  const satellites = members.filter((m) => m !== center);
-  const n = satellites.length;
-  const g = geometry(box.w, box.h, n, compact);
-  const key = satellites.map((m) => m.id).join('|');
-
-  useEffect(() => {
-    if (!box.w) return;
-    let raf = 0;
-    let last = -Infinity;
-    const start = performance.now();
-    const frame = (now: number) => {
-      // sem foco, ~20 quadros por segundo
-      if (!reduce && now - last < minFrameMs(0)) {
-        raf = requestAnimationFrame(frame);
-        return;
-      }
-      last = now;
-      const t = reduce ? 0 : (now - start) / 1000;
-      satellites.forEach((m, i) => {
-        const el = nodes.current.get(m.id);
-        if (!el) return;
-        const p = place(g, i, n, t);
-        el.style.transform = transformOf(p);
-        el.style.zIndex = p.front ? '4' : '1';
-        el.style.opacity = p.opacity.toFixed(3);
-      });
-      if (!reduce) raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-    // satellites, g e n derivam de key, box e compact: as dependências abaixo bastam
-  }, [key, box.w, box.h, reduce, compact]);
-
-  const cx0 = box.w / 2;
-  const cy0 = box.h / 2;
-
-  return (
-    <div className={cx('orbit', compact && 'orbit--compact')} ref={ref}>
-      <div className="orbit__glow" style={{ width: g.center * 2.6, height: g.center * 2.6 }} />
-      {box.w > 0 && (
-        <svg className="orbit__rings" width={box.w} height={box.h} aria-hidden="true">
-          {g.radii.slice(0, n > 6 && !compact ? 2 : 1).map((rx, i) => (
-            <ellipse key={i} cx={cx0} cy={cy0} rx={rx} ry={rx * g.tilt} />
-          ))}
-        </svg>
-      )}
-
-      <div className="orbit__center">
-        {center ? (
-          <button
-            type="button"
-            className="orbit__center-btn"
-            data-planet-id={center.id}
-            aria-label={center.live ? `${center.name}: assistir live` : center.cameraOn ? `${center.name}: ver câmera` : center.name}
-            onClick={(e) => onPick(center, e.currentTarget)}
-          >
-            <OrbitPlanet member={center} size={g.center} host speaking={!!speaking[center.id]} />
-            <span className="orbit__center-name">
-              {center.name}
-              {(center.serverMuted || !center.micOn || center.deafened) && <MicOff size={14} />}
-            </span>
-            {!compact && (
-              <span className="orbit__center-sub">
-                {center.live ? (
-                  <span className="live-badge">AO VIVO</span>
-                ) : (
-                  <>
-                    <Crown size={12} /> host · centro da órbita
-                  </>
-                )}
-              </span>
-            )}
-          </button>
-        ) : (
-          <div className="orbit__center-btn">
-            <Planet name={room.name} color={hashColor(room.code)} size={g.center} text={roomInitials(room.name)} />
-            <span className="orbit__center-name">{room.name}</span>
-            {!compact && <span className="orbit__center-sub is-muted">{members.length ? 'o host não está na chamada' : 'ninguém em órbita ainda'}</span>}
-          </div>
-        )}
-      </div>
-
-      {satellites.map((m, i) => (
-        <div
-          key={m.id}
-          ref={(el) => {
-            if (el) nodes.current.set(m.id, el);
-            else nodes.current.delete(m.id);
-          }}
-          className={cx('orbit__sat', m.reconnecting && 'is-away')}
-          data-planet-id={m.id}
-          style={{ transform: transformOf(place(g, i, n, 0)) }}
-          role="button"
-          tabIndex={0}
-          aria-label={m.live ? `${m.name}: assistir live` : m.cameraOn ? `${m.name}: ver câmera` : m.name}
-          onClick={(e) => onPick(m, e.currentTarget)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') onPick(m, e.currentTarget);
-          }}
-        >
-          <OrbitPlanet member={m} size={g.planet} speaking={!!speaking[m.id]} />
-          <span className="orbit__label">
-            {m.live && <span className="live-dot" />}
-            {m.name}
-            {(m.serverMuted || !m.micOn || m.deafened) && <MicOff size={12} />}
-          </span>
-        </div>
-      ))}
-      <div className="orbit3d__tools">
-        <OrbitModeSwitch compact={compact} />
-      </div>
-    </div>
-  );
-}
-
-// ───────────────────────── vídeo em destaque ─────────────────────────
 
 interface TileSpec {
   id: string;

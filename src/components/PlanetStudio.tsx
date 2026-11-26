@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { CircleDot, Globe, Moon, RotateCcw, Rocket, Sparkles } from 'lucide-react';
 import { updateProfile } from '../controller';
 import {
@@ -15,13 +15,10 @@ import {
   type TexPart,
 } from '../lib/planet';
 import { autoPartColors } from '../lib/texturePalette';
-import { hasWebGL } from '../lib/webgl';
 import { getApp, useApp } from '../store';
 import { AvatarButtons, ColorInput, Swatches } from './Landing';
 import { Planet } from './Planet';
 import { cx, Switch } from './ui';
-
-const PlanetPreview3D = lazy(() => import('./PlanetPreview3D'));
 
 type StudioTab = 'surface' | 'rings' | 'moons' | 'glow' | 'ornaments';
 
@@ -101,16 +98,10 @@ export function PlanetStudio() {
   return (
     <div className="studio">
       <div className="studio__preview">
-        {hasWebGL() ? (
-          <Suspense fallback={<div className="studio__preview-box" />}>
-            <PlanetPreview3D color={profile.color} look={look} photo={profile.avatar} seedId={profile.id} size={216} />
-          </Suspense>
-        ) : (
-          <div className="studio__preview-box">
-            <Planet name={profile.name} color={profile.color} avatar={profile.avatar} planet={look} size={120} />
-          </div>
-        )}
-        <span className="studio__caption">Assim seu planeta aparece na órbita. Arraste para virar.</span>
+        <div className="studio__preview-box">
+          <Planet name={profile.name} color={profile.color} avatar={profile.avatar} planet={look} size={124} />
+        </div>
+        <span className="studio__caption">Assim seu planeta aparece para todo mundo.</span>
         {/* a foto vai embrulhada no planeta: adicionar, trocar e remover ficam aqui */}
         <AvatarButtons />
       </div>

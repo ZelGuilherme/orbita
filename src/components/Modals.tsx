@@ -111,7 +111,7 @@ function InviteModal({ onClose }: { onClose: () => void }) {
       onClose={onClose}
     >
       <div className="invite-modal">
-        <OrbitLogo size={112} animated />
+        <OrbitLogo size={112} />
         <p>Mande este link para os amigos. Eles entram direto na sua órbita — a conexão é P2P, sem servidor no meio.</p>
       </div>
       <div className="copy-field">
@@ -946,7 +946,7 @@ function AboutTab() {
   return (
     <>
       <div className="about-hero">
-        <OrbitLogo size={120} animated />
+        <OrbitLogo size={120} />
         <div>
           <h3 className="settings__title">
             Órbita <span className="muted small">v{APP_VERSION}</span>

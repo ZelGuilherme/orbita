@@ -67,115 +67,6 @@
 }
 
 /* visão em órbita: host no centro, membros girando em volta */
-.orbit {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-
-.orbit__glow {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(139, 92, 246, 0.24), transparent 66%);
-  pointer-events: none;
-}
-
-.orbit__rings {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.orbit__rings ellipse {
-  fill: none;
-  stroke: rgba(165, 180, 252, 0.24);
-  stroke-width: 1.5;
-  stroke-dasharray: 3 9;
-}
-
-.orbit__center {
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-}
-
-.orbit__center-btn {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  text-align: center;
-}
-
-.orbit__center-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  font: 800 16px/1.2 var(--font-display);
-}
-
-.orbit__center-name svg {
-  color: var(--danger);
-}
-
-.orbit__center-sub {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
-  font-weight: 650;
-  color: var(--sun);
-}
-
-.orbit__center-sub.is-muted {
-  color: var(--text-3);
-}
-
-.orbit__sat {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  cursor: pointer;
-  will-change: transform;
-}
-
-.orbit__sat.is-away {
-  filter: grayscale(0.7);
-}
-
-.orbit__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 140px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: rgba(5, 6, 15, 0.72);
-  border: 1px solid var(--line);
-  font-size: 12.5px;
-  font-weight: 650;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.orbit__label svg {
-  flex: none;
-  color: var(--danger);
-}
-
-.orbit__sat:hover .orbit__label {
-  border-color: var(--line-2);
-  background: rgba(21, 25, 56, 0.9);
-}
 
 /* grade de vídeos */
 .grid {
@@ -628,30 +519,7 @@
   border-color: var(--accent);
 }
 
-.orbit--compact .orbit__center-btn {
-  gap: 2px;
-}
-
-.orbit--compact .orbit__center-name {
-  margin-top: 2px;
-  font-size: 12.5px;
-}
-
-.orbit--compact .orbit__sat {
-  gap: 3px;
-}
-
-.orbit--compact .orbit__label {
-  max-width: 110px;
-  padding: 1px 7px;
-  font-size: 11.5px;
-}
-
 /* planeta com câmera: dá para clicar e abrir grande */
-.orbit__sat .planet.has-video,
-.orbit__center-btn .planet.has-video {
-  cursor: zoom-in;
-}
 
 /* ───────── sons e efeitos ───────── */
 
@@ -822,19 +690,7 @@
   height: 9px;
   border-radius: 50%;
   background: var(--live);
-  animation: rec-blink 1.2s ease-in-out infinite;
-}
-
-@keyframes rec-blink {
-  50% {
-    opacity: 0.25;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rec-notice__dot {
-    animation: none;
-  }
+  box-shadow: 0 0 6px var(--live);
 }
 
 @media (max-width: 560px) {
@@ -870,51 +726,6 @@
 
 /* ───────── órbita em 3D ───────── */
 
-.orbit3d {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  touch-action: none;
-}
-
-.orbit3d__canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  outline: none;
-}
-
-.orbit3d__still {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: fill;
-  pointer-events: none;
-  user-select: none;
-}
-
-.orbit3d__labels {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.orbit3d__label {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  pointer-events: auto;
-  will-change: transform;
-  transition: opacity 0.2s;
-}
-
 .orbit3d__name {
   display: inline-flex;
   align-items: center;
@@ -932,37 +743,9 @@
   color: var(--text);
 }
 
-.orbit3d__label.is-host .orbit3d__name {
-  font-size: 14px;
-  color: #fde68a;
-}
-
-.orbit3d__label.is-away {
-  filter: grayscale(0.8);
-  opacity: 0.55 !important;
-}
-
-.orbit3d__label:hover .orbit3d__name,
-.orbit3d__label:focus-visible .orbit3d__name {
-  border-color: var(--line-2);
-  background: rgba(21, 25, 56, 0.92);
-}
-
 .orbit3d__name svg {
   flex: none;
   color: var(--danger);
-}
-
-.orbit3d__sub {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11.5px;
-  color: var(--text-3);
-}
-
-.orbit3d__label.is-room {
-  pointer-events: none;
 }
 
 .orbit3d__tools {
@@ -1000,28 +783,6 @@
   border-color: rgba(139, 92, 246, 0.6);
 }
 
-.orbit3d__hint {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(139, 92, 246, 0.16);
-  border: 1px solid rgba(139, 92, 246, 0.35);
-  font-size: 12px;
-  color: var(--text-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.orbit3d--compact .orbit3d__tools {
-  top: 6px;
-  left: 6px;
-}
-
-.orbit3d--compact .orbit3d__tool {
-  height: 24px;
-  padding: 0 8px;
-}
-
 .orbit3d__tool {
   white-space: nowrap;
   flex: none;
@@ -1031,13 +792,7 @@
   .orbit3d__tools {
     flex-wrap: wrap;
   }
-
-  .orbit3d__hint {
-    white-space: normal;
-    border-radius: 10px;
-  }
 }
-
 
 /* ───────── modos da órbita (3D, 2D, linha) ───────── */
 
@@ -1063,10 +818,6 @@
   box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.55);
 }
 
-.orbit .orbit3d__tools {
-  z-index: 6;
-}
-
 /* anéis: host no meio e todos parados em volta; cabe na área e dá zoom */
 .orbit-rings {
   position: absolute;
@@ -1074,7 +825,19 @@
   overflow: hidden;
   contain: layout paint;
   touch-action: none;
-  background: radial-gradient(60% 50% at 50% 50%, rgba(99, 102, 241, 0.14), transparent 70%);
+  /* céu fixo: nebulosas desenhadas e algumas estrelas, sem gerar imagem e sem piscar */
+  background:
+    radial-gradient(1px 1px at 14% 22%, rgba(255, 255, 255, 0.7), transparent 60%),
+    radial-gradient(1px 1px at 78% 16%, rgba(255, 255, 255, 0.55), transparent 60%),
+    radial-gradient(1.5px 1.5px at 62% 78%, rgba(196, 181, 253, 0.7), transparent 60%),
+    radial-gradient(1px 1px at 30% 70%, rgba(165, 243, 252, 0.6), transparent 60%),
+    radial-gradient(1px 1px at 90% 58%, rgba(255, 255, 255, 0.5), transparent 60%),
+    radial-gradient(1px 1px at 46% 10%, rgba(255, 255, 255, 0.45), transparent 60%),
+    radial-gradient(1.5px 1.5px at 8% 88%, rgba(255, 255, 255, 0.5), transparent 60%),
+    radial-gradient(42% 34% at 22% 30%, rgba(139, 92, 246, 0.2), transparent 72%),
+    radial-gradient(38% 30% at 80% 72%, rgba(34, 211, 238, 0.13), transparent 72%),
+    radial-gradient(30% 26% at 70% 22%, rgba(236, 72, 153, 0.1), transparent 72%),
+    radial-gradient(60% 50% at 50% 50%, rgba(99, 102, 241, 0.14), transparent 70%);
 }
 
 .orbit-rings.is-panning {

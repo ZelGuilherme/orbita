@@ -6,7 +6,7 @@ import type { SavedRoom } from './lib/hub';
 import type { Knock, Listing } from './lib/lobby';
 import type { ChatMessage, LiveInfo, RoomState } from './lib/protocol';
 import type { EndReason } from './lib/session';
-import { type OrbitView, loadLiveVolumes, loadPen, loadProfile, loadSettings, loadUiPrefs, loadVolumes, type PenPrefs, type Profile, type Settings } from './lib/storage';
+import { loadLiveVolumes, loadPen, loadProfile, loadSettings, loadUiPrefs, loadVolumes, type PenPrefs, type Profile, type Settings } from './lib/storage';
 
 export type FxTool = 'laser' | 'pencil' | 'eraser';
 export type SettingsTab = 'perfil' | 'planeta' | 'voz' | 'live' | 'atalhos' | 'rede' | 'sobre';
@@ -107,7 +107,6 @@ export interface AppState {
   /** Faixa de planetas embaixo da live escondida. */
   orbitHidden: boolean;
   /** Como a órbita aparece: 3D, 2D ou em anéis parados (guardado como 'line'). */
-  orbitView: OrbitView;
   /** Barra de laser/lápis da live minimizada. */
   fxBarHidden: boolean;
   localMutes: Record<string, boolean>;
@@ -207,7 +206,6 @@ export const useApp = create<AppState>()(() => ({
   peopleWidth: loadUiPrefs().peopleWidth,
   peopleHidden: loadUiPrefs().peopleHidden,
   orbitHidden: loadUiPrefs().orbitHidden,
-  orbitView: loadUiPrefs().orbitView,
   fxBarHidden: loadUiPrefs().fxBarHidden,
   pen: loadPen(),
   updateReady: false,

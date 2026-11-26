@@ -87,8 +87,6 @@ export interface UiPrefs {
   chatWidth: number | null;
   /** Faixa de planetas embaixo da live escondida. */
   orbitHidden: boolean;
-  /** Como a órbita aparece: 3D, 2D (órbita plana) ou anéis parados com o host no meio. */
-  orbitView: OrbitView;
   /** Largura da lista de pessoas (esquerda) em px (null = padrão). */
   peopleWidth: number | null;
   /** Lista de pessoas minimizada (só no computador; no celular ela é uma gaveta). */
@@ -96,8 +94,6 @@ export interface UiPrefs {
   /** Barra de laser/lápis da live minimizada. */
   fxBarHidden: boolean;
 }
-
-export type OrbitView = '3d' | '2d' | 'line';
 
 const PROFILE_KEY = 'orbita.profile.v1';
 const SETTINGS_KEY = 'orbita.settings.v1';
@@ -274,7 +270,6 @@ export function loadUiPrefs(): UiPrefs {
     chatOpen: saved ? saved.chatOpen !== false : wide,
     chatWidth: Number.isFinite(width) && width >= 240 ? width : null,
     orbitHidden: saved?.orbitHidden === true,
-    orbitView: orbitViewOf(saved),
     peopleWidth: Number.isFinite(people) && people >= 180 ? people : null,
     peopleHidden: saved?.peopleHidden === true,
     fxBarHidden: saved?.fxBarHidden === true,
@@ -282,12 +277,6 @@ export function loadUiPrefs(): UiPrefs {
 }
 
 export const saveUiPrefs = (prefs: UiPrefs) => write(UI_KEY, prefs);
-
-function orbitViewOf(saved: (Partial<UiPrefs> & { planets3d?: boolean }) | null): OrbitView {
-  const v = saved?.orbitView;
-  if (v === '3d' || v === '2d' || v === 'line') return v;
-  return saved?.planets3d === false ? '2d' : '3d';
-}
 
 export function loadPen(): PenPrefs {
   const saved = read<PenPrefs>(PEN_KEY) ?? {};

@@ -4,8 +4,8 @@
  *  - 'blurred': visível, mas sem foco (o Órbita num outro monitor enquanto a pessoa joga);
  *  - 'hidden': outra aba, janela minimizada ou coberta.
  *
- * As animações (planetas, estrelas, CSS) usam isso para pesar menos. Voz, live, gravação,
- * clipes, arquivos e chat não mudam em nada.
+ * A tela inicial usa isso para conferir as órbitas fixas com menos frequência quando a aba está
+ * escondida.
  */
 export type Activity = 'active' | 'blurred' | 'hidden';
 
@@ -39,9 +39,3 @@ export function onActivity(fn: (activity: Activity) => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
-
-/**
- * Intervalo mínimo entre quadros de uma animação: ~60 por segundo com a aba em uso, ~20 sem
- * foco. Escondida, o próprio navegador já para de desenhar.
- */
-export const minFrameMs = (activeMs: number) => (current === 'active' ? activeMs : 50);

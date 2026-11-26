@@ -9,7 +9,7 @@ export function Connecting() {
   const text = useApp((s) => s.connectingText);
   return (
     <div className="center-screen starfield">
-      <OrbitLogo size={150} animated />
+      <OrbitLogo size={150} />
       <h1>{text}</h1>
       <p>Abrindo conexões WebRTC diretas — pode levar alguns segundos.</p>
     </div>
@@ -65,7 +65,7 @@ export function HandOff() {
   }[handoff.status];
   return (
     <div className="center-screen starfield">
-      <OrbitLogo size={120} animated={handoff.status === 'opening'} />
+      <OrbitLogo size={120} />
       <h1>{text.title}</h1>
       <p>{text.body}</p>
       <div className="row">

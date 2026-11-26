@@ -607,7 +607,7 @@ input[type='range'] {
   clip-path: inset(50% 0 0 0);
 }
 
-/* texturas: por cima da cor e da foto, girando devagar (o planeta "roda") */
+/* texturas: por cima da cor e da foto (paradas) */
 .planet__texture {
   position: absolute;
   inset: 0;
@@ -620,25 +620,25 @@ input[type='range'] {
 .planet__tex {
   position: absolute;
   inset: -21%;
-  animation: tex-spin 80s linear infinite;
 }
 
-@keyframes tex-spin {
-  to {
-    transform: rotate(360deg);
-  }
+/* um pouco de volume por cima da textura: luz em cima à esquerda, sombra embaixo à direita */
+.planet__texture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.18), transparent 45%), radial-gradient(circle at 70% 76%, rgba(0, 0, 0, 0.32), transparent 60%);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .planet__tex {
-    animation: none;
-  }
-}
-
+/*
+ * Texturas 2D com as cores de cada parte (--p-oceano etc. vêm do planeta: escolhidas ou
+ * automáticas). color-mix deixa cada parte meio transparente para o volume do planeta aparecer.
+ */
 .tex-stripes {
   background: repeating-linear-gradient(
     168deg,
-    rgba(255, 255, 255, 0.2) 0 6.5%,
+    color-mix(in srgb, var(--p-stripes, #fff) 62%, transparent) 0 6.5%,
     transparent 6.5% 12%,
     rgba(0, 0, 0, 0.2) 12% 16%,
     transparent 16% 22%
@@ -647,89 +647,107 @@ input[type='range'] {
 
 .tex-craters {
   background:
-    radial-gradient(circle at 34% 36%, rgba(0, 0, 0, 0.32) 0 5%, rgba(255, 255, 255, 0.18) 5.6% 6.6%, transparent 7%),
-    radial-gradient(circle at 62% 58%, rgba(0, 0, 0, 0.3) 0 7%, rgba(255, 255, 255, 0.16) 7.6% 8.6%, transparent 9%),
-    radial-gradient(circle at 44% 68%, rgba(0, 0, 0, 0.28) 0 3.6%, rgba(255, 255, 255, 0.15) 4.2% 5%, transparent 5.4%),
-    radial-gradient(circle at 66% 32%, rgba(0, 0, 0, 0.26) 0 3%, transparent 3.6%);
+    radial-gradient(circle at 34% 36%, color-mix(in srgb, var(--p-maria, #000) 80%, transparent) 0 5%, rgba(255, 255, 255, 0.18) 5.6% 6.6%, transparent 7%),
+    radial-gradient(circle at 62% 58%, color-mix(in srgb, var(--p-maria, #000) 78%, transparent) 0 7%, rgba(255, 255, 255, 0.16) 7.6% 8.6%, transparent 9%),
+    radial-gradient(circle at 44% 68%, color-mix(in srgb, var(--p-maria, #000) 74%, transparent) 0 3.6%, rgba(255, 255, 255, 0.15) 4.2% 5%, transparent 5.4%),
+    radial-gradient(circle at 66% 32%, color-mix(in srgb, var(--p-maria, #000) 70%, transparent) 0 3%, transparent 3.6%),
+    color-mix(in srgb, var(--p-rock, transparent) 55%, transparent);
 }
 
 .tex-spots {
   background:
-    radial-gradient(ellipse 16% 10% at 38% 42%, rgba(255, 255, 255, 0.26), transparent 70%),
-    radial-gradient(ellipse 12% 8% at 60% 62%, rgba(0, 0, 0, 0.24), transparent 70%),
-    radial-gradient(ellipse 9% 6% at 64% 36%, rgba(255, 255, 255, 0.2), transparent 70%),
-    radial-gradient(ellipse 10% 7% at 40% 66%, rgba(0, 0, 0, 0.2), transparent 70%);
+    radial-gradient(ellipse 34% 9% at 50% 24%, color-mix(in srgb, var(--p-caps, #fff) 80%, transparent), transparent 72%),
+    radial-gradient(ellipse 30% 8% at 50% 77%, color-mix(in srgb, var(--p-caps, #fff) 70%, transparent), transparent 72%),
+    radial-gradient(ellipse 16% 10% at 38% 44%, color-mix(in srgb, var(--p-patches, #000) 75%, transparent), transparent 70%),
+    radial-gradient(ellipse 12% 8% at 60% 60%, color-mix(in srgb, var(--p-patches, #000) 70%, transparent), transparent 70%),
+    radial-gradient(ellipse 9% 6% at 64% 38%, color-mix(in srgb, var(--p-patches, #000) 60%, transparent), transparent 70%),
+    color-mix(in srgb, var(--p-soil, transparent) 45%, transparent);
 }
 
 .tex-clouds {
   background:
-    radial-gradient(ellipse 28% 8% at 40% 34%, rgba(255, 255, 255, 0.42), transparent 70%),
-    radial-gradient(ellipse 32% 7% at 58% 51%, rgba(255, 255, 255, 0.34), transparent 70%),
-    radial-gradient(ellipse 24% 6% at 42% 66%, rgba(255, 255, 255, 0.3), transparent 70%);
+    radial-gradient(ellipse 28% 8% at 40% 34%, color-mix(in srgb, var(--p-clouds, #fff) 48%, transparent), transparent 70%),
+    radial-gradient(ellipse 32% 7% at 58% 51%, color-mix(in srgb, var(--p-clouds, #fff) 40%, transparent), transparent 70%),
+    radial-gradient(ellipse 24% 6% at 42% 66%, color-mix(in srgb, var(--p-clouds, #fff) 36%, transparent), transparent 70%);
 }
 
 .tex-ice {
   background:
-    radial-gradient(ellipse 40% 14% at 50% 18%, rgba(255, 255, 255, 0.75), transparent 72%),
-    radial-gradient(ellipse 36% 12% at 50% 82%, rgba(255, 255, 255, 0.65), transparent 72%),
-    linear-gradient(118deg, transparent 47%, rgba(224, 242, 254, 0.55) 47.6% 48.4%, transparent 49%),
-    linear-gradient(32deg, transparent 55%, rgba(224, 242, 254, 0.5) 55.6% 56.3%, transparent 57%),
-    linear-gradient(74deg, transparent 38%, rgba(224, 242, 254, 0.45) 38.6% 39.2%, transparent 40%),
-    rgba(186, 230, 253, 0.18);
+    radial-gradient(ellipse 40% 14% at 50% 18%, color-mix(in srgb, var(--p-ice, #fff) 85%, transparent), transparent 72%),
+    radial-gradient(ellipse 36% 12% at 50% 82%, color-mix(in srgb, var(--p-ice, #fff) 75%, transparent), transparent 72%),
+    linear-gradient(118deg, transparent 47%, color-mix(in srgb, var(--p-cracks, #e0f2fe) 70%, transparent) 47.6% 48.4%, transparent 49%),
+    linear-gradient(32deg, transparent 55%, color-mix(in srgb, var(--p-cracks, #e0f2fe) 65%, transparent) 55.6% 56.3%, transparent 57%),
+    linear-gradient(74deg, transparent 38%, color-mix(in srgb, var(--p-cracks, #e0f2fe) 60%, transparent) 38.6% 39.2%, transparent 40%),
+    color-mix(in srgb, var(--p-ice, #bae6fd) 35%, transparent);
 }
 
 .tex-lava {
   background:
-    linear-gradient(128deg, transparent 44%, rgba(255, 140, 0, 0.85) 44.8% 46%, transparent 47%),
-    linear-gradient(48deg, transparent 52%, rgba(255, 90, 0, 0.8) 52.7% 53.8%, transparent 54.6%),
-    linear-gradient(96deg, transparent 36%, rgba(255, 196, 0, 0.7) 36.6% 37.4%, transparent 38.2%),
-    radial-gradient(circle at 60% 40%, rgba(255, 120, 0, 0.6) 0 3%, transparent 4.5%),
-    radial-gradient(circle at 42% 62%, rgba(255, 70, 0, 0.55) 0 2.5%, transparent 4%),
-    rgba(20, 0, 0, 0.42);
+    linear-gradient(128deg, transparent 44%, color-mix(in srgb, var(--p-lava, #ff8c00) 90%, transparent) 44.8% 46%, transparent 47%),
+    linear-gradient(48deg, transparent 52%, color-mix(in srgb, var(--p-lava, #ff5a00) 85%, transparent) 52.7% 53.8%, transparent 54.6%),
+    linear-gradient(96deg, transparent 36%, color-mix(in srgb, var(--p-lava, #ffc400) 75%, transparent) 36.6% 37.4%, transparent 38.2%),
+    radial-gradient(circle at 60% 40%, color-mix(in srgb, var(--p-lava, #ff7800) 65%, transparent) 0 3%, transparent 4.5%),
+    radial-gradient(circle at 42% 62%, color-mix(in srgb, var(--p-lava, #ff4600) 60%, transparent) 0 2.5%, transparent 4%),
+    color-mix(in srgb, var(--p-rock, #140000) 60%, transparent);
 }
 
 .tex-gas {
   background:
-    radial-gradient(ellipse 9% 5.5% at 60% 58%, rgba(185, 28, 28, 0.6), rgba(185, 28, 28, 0.2) 60%, transparent 75%),
+    radial-gradient(ellipse 9% 5.5% at 60% 58%, color-mix(in srgb, var(--p-storm, #b91c1c) 70%, transparent), color-mix(in srgb, var(--p-storm, #b91c1c) 25%, transparent) 60%, transparent 75%),
     repeating-linear-gradient(
       180deg,
-      rgba(255, 237, 213, 0.22) 0 4%,
-      rgba(120, 53, 15, 0.22) 4% 7%,
+      color-mix(in srgb, var(--p-zones, #ffedd5) 42%, transparent) 0 4%,
+      color-mix(in srgb, var(--p-bands, #78350f) 46%, transparent) 4% 7%,
       transparent 7% 10%,
-      rgba(255, 255, 255, 0.12) 10% 12%,
-      rgba(0, 0, 0, 0.14) 12% 15%
+      color-mix(in srgb, var(--p-zones, #fff) 26%, transparent) 10% 12%,
+      color-mix(in srgb, var(--p-bands, #000) 30%, transparent) 12% 15%
     );
 }
 
 .tex-continents {
   background:
-    radial-gradient(ellipse 13% 9% at 38% 38%, rgba(34, 197, 94, 0.75), rgba(21, 128, 61, 0.55) 60%, transparent 72%),
-    radial-gradient(ellipse 9% 13% at 62% 56%, rgba(132, 204, 22, 0.7), rgba(77, 124, 15, 0.5) 60%, transparent 72%),
-    radial-gradient(ellipse 8% 6% at 44% 64%, rgba(180, 140, 80, 0.7), transparent 72%),
-    radial-gradient(ellipse 7% 5% at 66% 34%, rgba(34, 197, 94, 0.6), transparent 72%),
-    rgba(37, 99, 235, 0.2);
+    radial-gradient(ellipse 26% 6% at 46% 30%, color-mix(in srgb, var(--p-clouds, #fff) 45%, transparent), transparent 70%),
+    radial-gradient(ellipse 13% 9% at 38% 38%, color-mix(in srgb, var(--p-land, #22c55e) 85%, transparent), color-mix(in srgb, var(--p-land, #15803d) 60%, transparent) 60%, transparent 72%),
+    radial-gradient(ellipse 9% 13% at 62% 56%, color-mix(in srgb, var(--p-land, #84cc16) 80%, transparent), color-mix(in srgb, var(--p-land, #4d7c0f) 55%, transparent) 60%, transparent 72%),
+    radial-gradient(ellipse 8% 6% at 44% 64%, color-mix(in srgb, var(--p-land, #b48c50) 75%, transparent), transparent 72%),
+    radial-gradient(ellipse 7% 5% at 66% 34%, color-mix(in srgb, var(--p-land, #22c55e) 65%, transparent), transparent 72%),
+    color-mix(in srgb, var(--p-ocean, #2563eb) 55%, transparent);
 }
 
-/* luas: giram em volta do planeta */
+/* foto espelhada: a foto e, depois da emenda no meio, ela de novo invertida */
+.planet__photo.is-mirror {
+  display: flex;
+  overflow: hidden;
+}
+
+.planet__photo.is-mirror > span {
+  flex: 1;
+  background-size: cover;
+  background-position: center;
+}
+
+.planet__photo.is-mirror > span:last-child {
+  transform: scaleX(-1);
+}
+
+/* luas: paradas em volta do planeta, cada uma num ponto da volta */
 .planet__orbit {
   position: absolute;
   inset: -22%;
   z-index: 3;
   border-radius: 50%;
   pointer-events: none;
-  animation: moon-orbit calc(9s * var(--moon-speed, 1)) linear infinite;
+  transform: rotate(52deg);
 }
 
 .planet__orbit--2 {
   inset: -34%;
-  animation-duration: calc(14s * var(--moon-speed, 1));
-  animation-direction: reverse;
+  transform: rotate(212deg);
 }
 
 .planet__orbit--3 {
   inset: -12%;
-  animation-duration: calc(6.5s * var(--moon-speed, 1));
-  animation-delay: -3s;
+  transform: rotate(310deg);
 }
 
 .planet__moon {
@@ -754,10 +772,9 @@ input[type='range'] {
   height: max(3px, calc(var(--size) * 0.09 * var(--moon-scale, 1)));
 }
 
-/* enfeites: estrela, cometa, satélite e nave, cada um na sua órbita */
+/* enfeites: estrela, cometa, satélite e nave, cada um num ponto em volta (parados) */
 .planet__orn {
   inset: -40%;
-  animation-duration: 17s;
 }
 
 .planet__orn-shape {
@@ -772,19 +789,12 @@ input[type='range'] {
 
 .orn-star {
   inset: -30%;
-  animation-duration: 11s;
-  animation-delay: -5s;
-}
-
-.orn-star .planet__orn-shape {
-  animation: orn-twinkle 1.6s ease-in-out infinite alternate;
+  transform: rotate(-38deg);
 }
 
 .orn-comet {
   inset: -46%;
-  animation-duration: 8s;
-  animation-direction: reverse;
-  animation-delay: -2s;
+  transform: rotate(132deg);
 }
 
 .orn-comet .planet__orn-shape {
@@ -793,25 +803,12 @@ input[type='range'] {
 
 .orn-satellite {
   inset: -36%;
-  animation-duration: 21s;
-  animation-delay: -11s;
+  transform: rotate(250deg);
 }
 
 .orn-ship {
   inset: -50%;
-  animation-duration: 13s;
-  animation-delay: -7s;
-}
-
-@keyframes orn-twinkle {
-  from {
-    opacity: 0.55;
-    scale: 0.8;
-  }
-  to {
-    opacity: 1;
-    scale: 1.1;
-  }
+  transform: rotate(-110deg);
 }
 
 /* câmera ligada: aparece dentro do planeta */
@@ -822,12 +819,6 @@ input[type='range'] {
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
-}
-
-@keyframes moon-orbit {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 /* brilho/atmosfera */
@@ -870,18 +861,7 @@ input[type='range'] {
   z-index: 0;
   border-radius: 50%;
   border: 2px solid var(--live);
-  animation: live-ring 1.8s ease-out infinite;
-}
-
-@keyframes live-ring {
-  0% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(1.35);
-    opacity: 0;
-  }
+  box-shadow: 0 0 8px color-mix(in srgb, var(--live) 60%, transparent);
 }
 
 .live-badge {
@@ -913,13 +893,6 @@ input[type='range'] {
   border-radius: 50%;
   background: var(--live);
   box-shadow: 0 0 8px var(--live);
-  animation: blink-dot 1.4s ease-in-out infinite;
-}
-
-@keyframes blink-dot {
-  50% {
-    opacity: 0.35;
-  }
 }
 
 .spin {
@@ -1013,37 +986,3 @@ input[type='range'] {
 }
 
 /* planeta 3D (imagem): o planeta no meio, anéis e luas em volta, para fora da caixa */
-.planet--3d .planet__img {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 1;
-  max-width: none;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  user-select: none;
-}
-
-.planet--3d.is-speaking::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  z-index: 2;
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 2px var(--ok),
-    0 0 14px 3px rgba(52, 211, 153, 0.5);
-  pointer-events: none;
-}
-
-
-/*
- * janela sem foco ou escondida: os enfeites que giram sem parar (texturas, luas, estrelas dos
- * planetas, anel da live) ficam parados. As animações da interface (janelas abrindo etc.) não.
- */
-html[data-activity='blurred'] :is(.planet__tex, .planet__orbit, .orn-star .planet__orn-shape, .planet.is-live),
-html[data-activity='blurred'] .planet.is-live::before,
-html[data-activity='hidden'] :is(.planet__tex, .planet__orbit, .orn-star .planet__orn-shape, .planet.is-live),
-html[data-activity='hidden'] .planet.is-live::before {
-  animation-play-state: paused !important;
-}

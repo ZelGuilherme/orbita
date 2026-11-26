@@ -135,7 +135,7 @@ export function Landing() {
       <div className="landing__glow" aria-hidden="true" />
       <main className="landing__main">
         <section className="landing__hero">
-          <OrbitLogo size={340} animated className="landing__logo" />
+          <OrbitLogo size={340} className="landing__logo" />
           <h1 className="landing__title">Órbita</h1>
           <p className="landing__tagline">
             Chat, voz, vídeo e lives direto entre amigos. <strong>Sem servidor no meio:</strong> tudo viaja peer-to-peer.

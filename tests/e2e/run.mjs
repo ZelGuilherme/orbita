@@ -303,7 +303,7 @@ async function chamadaCompleta(opened) {
       const s = window.__orbita.getApp();
       const bruno = s.room.members.find((m) => m.name === 'Bruno');
       const row = [...document.querySelectorAll('.people .person')].find((el) => el.textContent.includes('Bruno'));
-      return !!bruno && !!s.avatars[bruno.id] && !!row?.querySelector('img.planet__photo, img.planet__img');
+      return !!bruno && !!s.avatars[bruno.id] && !!row?.querySelector('.planet__photo');
     },
     null,
     15_000,
@@ -327,8 +327,12 @@ async function chamadaCompleta(opened) {
     () => {
       const bruno = window.__orbita.getApp().room.members.find((m) => m.name === 'Bruno');
       const row = [...document.querySelectorAll('.people .person')].find((el) => el.textContent.includes('Bruno'));
-      // no 3D a lista mostra uma imagem do planeta; no 2D, os anéis e luas em CSS
-      const drawn = row && (row.querySelector('img.planet__img') || (row.querySelectorAll('.planet__ring').length === 4 && row.querySelectorAll('.planet__moon').length === 3));
+      // os anéis e as luas desenhados; a cor escolhida para a lava vai para a textura
+      const drawn =
+        row &&
+        row.querySelectorAll('.planet__ring').length === 4 &&
+        row.querySelectorAll('.planet__moon').length === 3 &&
+        row.querySelector('.planet__texture')?.style.getPropertyValue('--p-lava') === '#22d3ee';
       const p = bruno?.planet;
       return p?.rings === 2 && p.moons === 3 && p.texture === 'lava' && p.texColors?.lava === '#22d3ee' && p.photoMix === 0.3 && !!drawn;
     },
@@ -351,67 +355,12 @@ async function chamadaCompleta(opened) {
   }
   log('  órbitas sorteadas ao entrar: raios', orbits.map((o) => o.radius.toFixed(1)).join(' e '));
 
-  // órbita em 3D: a cena desenha; o Bruno arrasta o próprio planeta e a órbita nova chega para a Ana
-  await waitFor(b.page, () => !!window.__orbitaScene && !!document.querySelector('.orbit3d__canvas'), null, 30_000);
-  await b.page.waitForTimeout(1_500);
-  const dragId = await b.page.evaluate(() => window.__orbita.getApp().meId);
-  const box3d = await b.page.locator('.call .orbit3d').first().boundingBox();
-  // espera o planeta do Bruno estar à vista (não escondido atrás do host)
-  await waitFor(b.page, (id) => {
-    const p = window.__orbitaScene.screenPosition(id);
-    return !!p && window.__orbitaScene.pickAt(p.x, p.y) === id;
-  }, dragId, 20_000);
-  const dragAt = await b.page.evaluate((id) => window.__orbitaScene.screenPosition(id), dragId);
-  await b.page.mouse.move(box3d.x + dragAt.x, box3d.y + dragAt.y);
-  await b.page.mouse.down();
-  const to = { x: box3d.x + box3d.width * 0.85, y: box3d.y + box3d.height * 0.32 };
-  for (let i = 1; i <= 10; i++) {
-    await b.page.mouse.move(box3d.x + dragAt.x + ((to.x - box3d.x - dragAt.x) * i) / 10, box3d.y + dragAt.y + ((to.y - box3d.y - dragAt.y) * i) / 10);
-    await b.page.waitForTimeout(16);
-  }
-  for (let i = 1; i <= 4; i++) {
-    await b.page.mouse.move(to.x, to.y + i * 20);
-    await b.page.waitForTimeout(12);
-  }
-  await b.page.mouse.up();
-  const myOrbit = await b.page.evaluate(() => window.__orbita.getApp().profile.orbit);
-  if (!myOrbit || !(myOrbit.radius > 2)) throw new Error('arrastar o planeta não mudou a órbita');
-  await waitFor(a.page, ([id, r]) => window.__orbita.getApp().room.members.find((m) => m.id === id)?.orbit?.radius === r, [dragId, myOrbit.radius], 10_000);
-  log('  órbita 3D: Bruno arrastou o planeta (raio', myOrbit.radius, 'inclinação', myOrbit.incl, 'velocidade', myOrbit.speed, 'sentido', myOrbit.dir, ') e a Ana recebeu');
-  // ninguém entra em ninguém: Bruno e Carla na mesma órbita, em sentidos opostos (batem a cada ~3,5 s)
-  const setOrbit = (page, orbit) =>
-    page.evaluate((o) => {
-      const p = JSON.parse(localStorage.getItem('orbita.profile.v1'));
-      localStorage.setItem('orbita.profile.v1', JSON.stringify({ ...p, orbit: o }));
-      window.dispatchEvent(new StorageEvent('storage', { key: 'orbita.profile.v1', storageArea: localStorage }));
-    }, orbit);
-  await setOrbit(b.page, { radius: 3.8, incl: 0, node: 0, speed: 0.9, dir: 1, phase: 0 });
-  await setOrbit(c.page, { radius: 3.8, incl: 0, node: 0, speed: 0.9, dir: -1, phase: 0 });
-  await waitFor(a.page, () => window.__orbita.getApp().room.members.filter((m) => m.orbit?.speed === 0.9).length === 2, null, 10_000);
-  const gaps = await a.page.evaluate(async () => {
-    const out = [];
-    for (let i = 0; i < 80; i++) {
-      out.push(window.__orbitaScene.minGap());
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    return out;
-  });
-  const worst = Math.min(...gaps);
-  if (worst < 0) throw new Error(`um planeta entrou no outro (folga mínima ${worst.toFixed(2)})`);
-  log('  planetas se desviam: em 8 s de encontros de frente, a menor folga foi', worst.toFixed(2));
-
-  // câmera: centralizar e desligar/ligar o 3D (imagem parada)
-  await a.page.getByRole('button', { name: 'Centralizar a câmera' }).first().click();
-  // modos: 2D (órbita plana), anéis (host no meio) e de volta ao 3D
-  await a.page.getByRole('radio', { name: /2D/ }).first().click();
-  await waitFor(a.page, () => !!document.querySelector('.call .orbit') && !document.querySelector('.orbit3d__canvas'), null, 10_000);
-  await a.page.getByRole('radio', { name: /Anéis/ }).first().click();
+  // sem 3D: a área da chamada é sempre os anéis (host no meio, todos parados e dentro da área)
   await waitFor(a.page, () => {
     const box = document.querySelector('.call .orbit-rings')?.getBoundingClientRect();
     const items = [...document.querySelectorAll('.orbit-rings__item')];
     const host = items.find((el) => el.classList.contains('is-host'));
     if (!box || items.length !== 3 || !host) return false;
-    // tudo dentro da área (sem barra de rolagem) e o host no meio
     const inside = items.every((el) => {
       const r = el.getBoundingClientRect();
       return r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom;
@@ -419,9 +368,19 @@ async function chamadaCompleta(opened) {
     const h = host.querySelector('.planet').getBoundingClientRect();
     return inside && Math.abs(h.left + h.width / 2 - (box.left + box.width / 2)) < 4;
   }, null, 10_000);
-  await a.page.getByRole('radio', { name: /3D/ }).first().click();
-  await waitFor(a.page, () => !!document.querySelector('.orbit3d__canvas'), null, 20_000);
-  log('  modos ok: 2D, anéis com o host no meio e de volta ao 3D');
+  // nada de 3D nem de animação decorativa rodando sem parar
+  for (const u of [a, b]) {
+    const left = await u.page.evaluate(() => ({
+      canvas: document.querySelectorAll('.call canvas').length,
+      modes: !!document.querySelector('[aria-label="Como mostrar os planetas"]'),
+      loops: document
+        .getAnimations()
+        .filter((x) => x.effect?.getTiming().iterations === Infinity && !x.effect?.target?.closest?.('.spin'))
+        .map((x) => x.animationName ?? x.constructor.name),
+    }));
+    if (left.canvas || left.modes || left.loops.length) throw new Error(`ainda tem 3D ou animação: ${JSON.stringify(left)}`);
+  }
+  log('  órbita em anéis (host no meio), sem 3D e sem animações decorativas');
 
   // barras de qualidade da conexão, com ping e perda no título
   await waitFor(a.page, () => document.querySelectorAll('.people .signal').length >= 2, null, 15_000);
@@ -473,15 +432,14 @@ async function chamadaCompleta(opened) {
   await waitFor(b.page, () => {
     const s = window.__orbita.getApp();
     const ana = s.room.members.find((m) => m.name === 'Ana');
-    const v3d = window.__orbitaScene?.entries?.get(ana.id)?.videoEl;
-    return (v3d && v3d.videoWidth > 0) || [...document.querySelectorAll('.orbit .planet.has-video video')].some((v) => v.videoWidth > 0);
+    return !!ana && [...document.querySelectorAll('.orbit-rings .planet.has-video video')].some((v) => v.videoWidth > 0);
   });
   // clicar no planeta com câmera abre grande no centro; fechar volta para a órbita
   await b.page.getByRole('button', { name: 'Ana: ver câmera' }).click();
   await waitFor(b.page, () => [...document.querySelectorAll('.stage-featured .tile video')].some((v) => v.videoWidth > 0), null, 10_000);
   await b.page.locator('.stage-featured .tile').hover();
   await b.page.getByRole('button', { name: /Fechar a câmera/ }).click();
-  await waitFor(b.page, () => !document.querySelector('.stage-featured') && !!document.querySelector('.orbit, .orbit3d'), null, 10_000);
+  await waitFor(b.page, () => !document.querySelector('.stage-featured') && !!document.querySelector('.orbit-rings'), null, 10_000);
   if (await b.page.evaluate(() => !!document.querySelector('.call .grid'))) throw new Error('ainda aparecem quadrados no centro');
   log('  câmera ok: dentro do planeta, abre grande ao clicar e fecha de volta');
 
@@ -493,20 +451,20 @@ async function chamadaCompleta(opened) {
   await waitFor(b.page, () => window.__orbita.getApp().live?.viewers === 1, null, 15_000);
   log('  live ok (1 espectador)');
   // a live fica grande; embaixo, a faixa de órbita, que dá para esconder e mostrar
-  if (!(await a.page.evaluate(() => !!document.querySelector('.stage-featured .tile--live') && !!document.querySelector('.orbit-strip .orbit, .orbit-strip .orbit3d')))) {
+  if (!(await a.page.evaluate(() => !!document.querySelector('.stage-featured .tile--live') && !!document.querySelector('.orbit-strip .orbit-rings')))) {
     throw new Error('a live não ficou em destaque com a faixa de órbita embaixo');
   }
   await a.page.getByRole('button', { name: 'Minimizar planetas' }).click();
   await waitFor(a.page, () => !document.querySelector('.orbit-strip') && !!document.querySelector('.orbit-strip__show'));
   await a.page.locator('.orbit-strip__show').click();
-  await waitFor(a.page, () => !!document.querySelector('.orbit-strip .orbit, .orbit-strip .orbit3d'));
+  await waitFor(a.page, () => !!document.querySelector('.orbit-strip .orbit-rings'));
   log('  live em destaque com a faixa de planetas (esconder e mostrar ok)');
   // tela cheia: só a live (sem planetas) e o botão vira "sair da tela cheia"
   const featuredLive = a.page.locator('.stage-featured .tile--live');
   if (await a.page.getByRole('button', { name: /Reconectar/ }).count()) throw new Error('o botão de reconectar a live ainda aparece');
   await featuredLive.hover(jitter());
   await featuredLive.getByRole('button', { name: 'Tela cheia', exact: true }).click();
-  await waitFor(a.page, () => document.fullscreenElement?.classList.contains('tile--live') && !document.fullscreenElement.querySelector('.orbit-strip, .orbit, .orbit3d'));
+  await waitFor(a.page, () => document.fullscreenElement?.classList.contains('tile--live') && !document.fullscreenElement.querySelector('.orbit-strip, .orbit-rings'));
   await featuredLive.hover({ position: { x: 40, y: 120 } });
   await featuredLive.getByRole('button', { name: 'Sair da tela cheia' }).click();
   await waitFor(a.page, () => !document.fullscreenElement);

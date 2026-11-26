@@ -1,3 +1,5 @@
+> **Atualização (2026-11-26):** o 3D, o 2D animado e as animações decorativas foram removidos; a órbita agora é sempre a dos anéis (a mais leve das medições abaixo). As medições abaixo ficam como histórico.
+
 # Desempenho em computadores fracos (medições de 20/11/2026)
 
 Medições feitas com `tests/perf/lowend.mjs`. O script usa o build de produção (sem minificar) e

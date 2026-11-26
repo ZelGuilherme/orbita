@@ -1,7 +1,7 @@
 // Simula computadores fracos na Órbita e mede o que causa lag (ver docs/desempenho-low-end.md).
 //   node tests/perf/lowend.mjs [bots=6]        (LEAN=1: só a janela com GPU, para máquinas com pouca RAM)
 // Abre duas janelas medidoras (GPU normal e sem GPU), estrangula a CPU 4x pelo DevTools e mede
-// fps, tarefas longas e o perfil de CPU em cada modo (3D, 2D, anéis), sem e com live no ar.
+// fps, tarefas longas e o perfil de CPU na órbita em anéis, sem e com live no ar.
 // Resultados em test-results/perf/.
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -50,7 +50,7 @@ async function user(browser, name, color, { settings = LIGHT, view = 'line', vie
         sessionStorage.setItem('le.init', '1');
         localStorage.setItem('orbita.profile.v1', JSON.stringify({ id: (Math.random().toString(36).slice(2, 12) + 'abcdefgh').slice(0, 16), name: n, color: c }));
         localStorage.setItem('orbita.settings.v1', JSON.stringify(s ? { ...s, network } : { network }));
-        localStorage.setItem('orbita.ui.v1', JSON.stringify({ orbitView: v, chatOpen: true }));
+        localStorage.setItem('orbita.ui.v1', JSON.stringify({ chatOpen: true }));
       }
       window.showSaveFilePicker = undefined;
       navigator.mediaDevices.getDisplayMedia = async () => {
@@ -211,17 +211,10 @@ async function scenario(tag) {
   for (const v of viewers) {
     for (const rate of [4]) {
       await v.cdp.send('Emulation.setCPUThrottlingRate', { rate });
-      for (const mode of ['entrar-3d', '3d', '2d', 'line']) {
-        if (mode === 'entrar-3d') {
-          // sai do 3D (desmonta a cena) e mede logo ao entrar de novo
-          await v.page.evaluate(() => window.__orbita.setApp({ orbitView: 'line' }));
-          await v.page.waitForTimeout(2500);
-          await v.page.evaluate(() => window.__orbita.setApp({ orbitView: '3d' }));
-        } else {
-          await v.page.evaluate((m) => window.__orbita.setApp({ orbitView: m }), mode);
-          await v.page.waitForTimeout(mode === '3d' ? 4000 : 1500);
-        }
-        const r = await measure(v, mode === 'entrar-3d' ? 10 : 6, true);
+      // só existe a órbita em anéis (o 3D e o 2D animado saíram)
+      for (const mode of ['line']) {
+        await v.page.waitForTimeout(1500);
+        const r = await measure(v, 6, true);
         if (r.prof) {
           const key = `${tag} | ${v.label} | CPU ${rate}x | ${mode}`;
           profiles[key] = topFunctions(r.prof);

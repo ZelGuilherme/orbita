@@ -1,51 +1,46 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Box, ChevronDown, Circle, Maximize, MicOff, Target, ZoomIn, ZoomOut } from 'lucide-react';
-import { setOrbitHidden, setOrbitView } from '../controller';
+import { ChevronDown, Maximize, MicOff, ZoomIn, ZoomOut } from 'lucide-react';
+import { setOrbitHidden } from '../controller';
 import type { Member, RoomState } from '../lib/protocol';
-import type { OrbitView } from '../lib/storage';
 import { hashColor, roomInitials } from '../lib/util';
-import { hasWebGL } from '../lib/webgl';
 import { useApp } from '../store';
 import { Planet } from './Planet';
 import { cx } from './ui';
 
-const MODES: Array<{ id: OrbitView; label: string; title: string; icon: typeof Box }> = [
-  { id: '3d', label: '3D', title: 'Planetas em 3D (gira a câmera e arrasta o seu planeta)', icon: Box },
-  { id: '2d', label: '2D', title: 'Órbita plana, mais leve', icon: Circle },
-  { id: 'line', label: 'Anéis', title: 'Host no meio e todos parados em anéis em volta (o mais leve; roda do mouse dá zoom)', icon: Target },
-];
-
-/** Troca entre 3D, 2D e anéis (fica sempre no canto de cima da área dos planetas). */
-export function OrbitModeSwitch({ compact = false }: { compact?: boolean }) {
-  const mode = useApp((s) => s.orbitView);
-  const can3d = hasWebGL();
+/** Na faixa embaixo da live: a setinha que minimiza os planetas. */
+function MinimizeStrip() {
   return (
-    <>
-      <div className="orbit-modes" role="radiogroup" aria-label="Como mostrar os planetas">
-        {MODES.filter((m) => m.id !== '3d' || can3d).map((m) => {
-          const Icon = m.icon;
-          return (
-            <button
-              key={m.id}
-              type="button"
-              role="radio"
-              aria-checked={mode === m.id}
-              className={cx('orbit3d__tool', mode === m.id && 'is-on')}
-              title={m.title}
-              onClick={() => setOrbitView(m.id)}
-            >
-              <Icon size={13} /> {m.label}
-            </button>
-          );
-        })}
-      </div>
-      {/* na faixa embaixo da live: minimizar os planetas (a live ocupa tudo) */}
-      {compact && (
-        <button type="button" className="orbit-min" aria-label="Minimizar planetas" data-tip="Minimizar planetas" onClick={() => setOrbitHidden(true)}>
-          <ChevronDown size={13} />
-        </button>
-      )}
-    </>
+    <button type="button" className="orbit-min" aria-label="Minimizar planetas" data-tip="Minimizar planetas" onClick={() => setOrbitHidden(true)}>
+      <ChevronDown size={13} />
+    </button>
+  );
+}
+
+/** Câmera de alguém (a minha vem direto da câmera; a dos outros, da chamada). */
+function useCameraOf(member: Member): MediaStream | null {
+  const meId = useApp((s) => s.meId);
+  const local = useApp((s) => s.localCamera);
+  const remote = useApp((s) => s.voiceStreams[member.id]);
+  if (!member.cameraOn) return null;
+  return member.id === meId ? local : (remote ?? null);
+}
+
+/** Planeta de alguém nos anéis (com a câmera dentro, se estiver ligada). */
+function RingPlanet({ member, size, host, speaking }: { member: Member; size: number; host: boolean; speaking: boolean }) {
+  const meId = useApp((s) => s.meId);
+  const video = useCameraOf(member);
+  return (
+    <Planet
+      memberId={member.id}
+      name={member.name}
+      color={member.color}
+      size={size}
+      host={host}
+      speaking={speaking}
+      live={!!member.live}
+      video={video}
+      mirror={member.id === meId}
+    />
   );
 }
 
@@ -409,7 +404,7 @@ export function OrbitRings({
         aria-label={m.live ? `${m.name}: assistir live` : m.cameraOn ? `${m.name}: ver câmera` : m.name}
         onClick={(e) => onPick(m, e.currentTarget)}
       >
-        <Planet memberId={m.id} name={m.name} color={m.color} size={s} host={isHost} speaking={!!speaking[m.id]} live={!!m.live} />
+        <RingPlanet member={m} size={s} host={isHost} speaking={!!speaking[m.id]} />
         <span className="orbit3d__name" style={{ maxWidth: spot ? layout.label : layout.hostLabel }} title={m.name}>
           {m.live && <span className="live-dot" />}
           {m.name}
@@ -442,7 +437,7 @@ export function OrbitRings({
         </div>
       )}
       <div className="orbit3d__tools">
-        <OrbitModeSwitch compact={compact} />
+        {compact && <MinimizeStrip />}
         <div className="orbit-modes" role="group" aria-label="Zoom">
           <button type="button" className="orbit3d__tool" title="Afastar" aria-label="Afastar" disabled={!zoomed} onClick={() => zoomAt(1 / 1.4)}>
             <ZoomOut size={13} />

@@ -39,7 +39,7 @@ async function user(browser, name, color, opts = {}) {
         sessionStorage.setItem('demo.init', '1');
         localStorage.setItem('orbita.profile.v1', JSON.stringify({ id: (Math.random().toString(36).slice(2, 12) + 'abcdefgh').slice(0, 16), name: n, color: c }));
         localStorage.setItem('orbita.settings.v1', JSON.stringify({ ...settings, network }));
-        localStorage.setItem('orbita.ui.v1', JSON.stringify({ orbitView: 'line', chatOpen: true }));
+        localStorage.setItem('orbita.ui.v1', JSON.stringify({ chatOpen: true }));
       }
     },
     [name, color, opts.settings ?? LIGHT, LOBBY, NETWORK],

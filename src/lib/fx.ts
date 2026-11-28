@@ -158,7 +158,7 @@ export function eraseStrokes(strokes: FxStroke[], path: number[], size: number, 
     pieces.forEach(([a, b], index) => {
       // o último pedaço mantém o id: se a pessoa ainda está desenhando, o traço continua nele
       const id = index === pieces.length - 1 ? stroke.id : pieceId(stroke.from, stroke.id, a);
-      next.push({ ...stroke, id, points: pts.slice(a * 2, b * 2 + 2) });
+      next.push({ ...stroke, id, origin: stroke.origin ?? stroke.id, points: pts.slice(a * 2, b * 2 + 2) });
     });
   }
   if (!changed) return false;
@@ -255,10 +255,15 @@ export function validFx(value: unknown): LiveFx | null {
       const points = validPoints(fx.points, MAX_VALUES_PER_MESSAGE);
       const aspect = Number(fx.aspect);
       if (!points || !Number.isFinite(aspect) || aspect < 0.2 || aspect > 5) return null;
-      return { kind: 'erase', points, size: clampSize(fx.size, ERASER_SIZE), aspect: Math.round(aspect * 1000) / 1000 };
+      const gid = typeof fx.gid === 'string' && STROKE_ID.test(fx.gid) ? fx.gid : undefined;
+      return { kind: 'erase', points, size: clampSize(fx.size, ERASER_SIZE), aspect: Math.round(aspect * 1000) / 1000, ...(gid ? { gid } : null) };
     }
     case 'clear':
       return { kind: 'clear' };
+    case 'undo':
+      return { kind: 'undo' };
+    case 'redo':
+      return { kind: 'redo' };
     default:
       return null;
   }
@@ -307,4 +312,113 @@ export function allowFx(limits: FxLimits, fx: LiveFx, now: number): boolean {
   if (list.length >= max) return false;
   list.push(now);
   return true;
+}
+
+// ───────────────────────── desfazer e refazer (no hub) ─────────────────────────
+
+/** Passos guardados por pessoa (os mais antigos saem). */
+const MAX_STEPS = 50;
+
+type Step =
+  /** Um traço: ao desfazer, guarda o que saiu (o traço e os pedaços dele que sobraram de borrachas). */
+  | { kind: 'stroke'; id: string; saved: FxStroke[] }
+  /** Uma passada de borracha (todas as mensagens do mesmo gesto): o que ela tirou e o que pôs (pedaços). */
+  | { kind: 'erase'; gid: string | null; removed: FxStroke[]; added: FxStroke[] };
+
+interface Steps {
+  undo: Step[];
+  redo: Step[];
+}
+
+/**
+ * Histórico de desenho de uma live: cada pessoa desfaz e refaz só o que ela mesma fez. Quem
+ * guarda é o hub, que aplica no desenho de verdade e manda o resultado para todos.
+ */
+export class FxHistory {
+  private byMember = new Map<string, Steps>();
+
+  private of(member: string): Steps {
+    let steps = this.byMember.get(member);
+    if (!steps) this.byMember.set(member, (steps = { undo: [], redo: [] }));
+    return steps;
+  }
+
+  private push(member: string, step: Step) {
+    const steps = this.of(member);
+    steps.undo.push(step);
+    if (steps.undo.length > MAX_STEPS) steps.undo.shift();
+    // algo novo depois de desfazer: o refazer daquilo some (como em qualquer editor)
+    steps.redo = [];
+  }
+
+  /** Começou um traço novo. */
+  strokeStarted(member: string, id: string) {
+    this.push(member, { kind: 'stroke', id, saved: [] });
+  }
+
+  /** Uma mensagem de borracha mudou o desenho (antes → depois). Mensagens do mesmo gesto viram um passo só. */
+  erased(member: string, gid: string | null, before: FxStroke[], after: FxStroke[]) {
+    const beforeSet = new Set(before);
+    const afterSet = new Set(after);
+    const removed = before.filter((s) => !afterSet.has(s));
+    const added = after.filter((s) => !beforeSet.has(s));
+    if (!removed.length && !added.length) return;
+    const steps = this.of(member);
+    const last = steps.undo[steps.undo.length - 1];
+    if (gid && last?.kind === 'erase' && last.gid === gid) {
+      for (const r of removed) {
+        // um pedaço criado e apagado no mesmo gesto: nem existia antes dele
+        const i = last.added.indexOf(r);
+        if (i >= 0) last.added.splice(i, 1);
+        else last.removed.push(r);
+      }
+      last.added.push(...added);
+      return;
+    }
+    this.push(member, { kind: 'erase', gid, removed, added });
+  }
+
+  /** Desfaz o último passo de quem pediu, mexendo direto em `strokes`. false = nada mudou. */
+  undo(member: string, strokes: FxStroke[]): boolean {
+    const steps = this.byMember.get(member);
+    const step = steps?.undo.pop();
+    if (!steps || !step) return false;
+    if (step.kind === 'stroke') {
+      step.saved = strokes.filter((s) => s.from === member && (s.id === step.id || s.origin === step.id));
+      removeAll(strokes, step.saved);
+    } else {
+      removeAll(strokes, step.added);
+      for (const s of step.removed) if (strokes.length < MAX_STROKES) strokes.push(s);
+    }
+    steps.redo.push(step);
+    return true;
+  }
+
+  /** Refaz o último passo desfeito de quem pediu. */
+  redo(member: string, strokes: FxStroke[]): boolean {
+    const steps = this.byMember.get(member);
+    const step = steps?.redo.pop();
+    if (!steps || !step) return false;
+    if (step.kind === 'stroke') {
+      for (const s of step.saved) if (strokes.length < MAX_STROKES) strokes.push(s);
+    } else {
+      removeAll(strokes, step.removed);
+      for (const s of step.added) if (strokes.length < MAX_STROKES) strokes.push(s);
+    }
+    steps.undo.push(step);
+    return true;
+  }
+
+  /** Esquece o histórico de alguém (saiu da sala). */
+  forget(member: string) {
+    this.byMember.delete(member);
+  }
+}
+
+function removeAll(strokes: FxStroke[], items: FxStroke[]) {
+  if (!items.length) return;
+  const drop = new Set(items);
+  const keep = strokes.filter((s) => !drop.has(s));
+  strokes.length = 0;
+  strokes.push(...keep);
 }

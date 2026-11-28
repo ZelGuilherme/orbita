@@ -46,6 +46,8 @@ export interface FxStroke extends PenLook {
   id: string;
   from: string;
   points: number[];
+  /** Pedaço de um traço cortado pela borracha: o id do traço de onde ele saiu (para o desfazer). */
+  origin?: string;
 }
 
 /**
@@ -57,8 +59,11 @@ export type LiveFx =
   | { kind: 'laser-off' }
   | ({ kind: 'stroke'; id: string; points: number[] } & PenLook)
   /** Borracha: o caminho dela (mesma escala dos traços), o diâmetro e o formato da imagem (largura/altura). */
-  | { kind: 'erase'; points: number[]; size: number; aspect: number }
-  | { kind: 'clear' };
+  | { kind: 'erase'; points: number[]; size: number; aspect: number; gid?: string }
+  | { kind: 'clear' }
+  /** Desfaz ou refaz o último passo (traço ou passada de borracha) de quem mandou. */
+  | { kind: 'undo' }
+  | { kind: 'redo' };
 
 /** Estado que cada participante publica sobre si mesmo. */
 export interface Presence {

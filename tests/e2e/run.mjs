@@ -652,6 +652,24 @@ async function chamadaCompleta(opened) {
   await c.page.getByRole('button', { name: /Assistir live/ }).first().click();
   await waitFor(c.page, () => document.querySelectorAll('.tile--live .fx-strokes .fx-neon').length === 2, null, 20_000);
   log('  borracha ok: o traço virou dois pedaços para todos, inclusive para quem chegou depois');
+  // desfazer e refazer: cada um só o que fez; o resultado chega igual para todo mundo
+  const neon = (n) => [a, b, c].map((u) => waitFor(u.page, (k) => document.querySelectorAll('.tile--live .fx-strokes .fx-neon').length === k, n, 10_000));
+  await a.page.keyboard.press('Control+z'); // desfaz a borracha: o traço volta inteiro
+  await Promise.all(neon(1));
+  await a.page.keyboard.press('Control+z'); // desfaz o traço
+  await Promise.all(neon(0));
+  await a.page.keyboard.press('Control+y'); // refaz o traço
+  await Promise.all(neon(1));
+  await a.page.locator('.tile--live').first().hover(jitter());
+  await a.page.locator('.fx-bar').getByRole('button', { name: 'Refazer' }).click(); // refaz a borracha
+  await Promise.all(neon(2));
+  // a Carla não desenhou nada: não tem o que desfazer (e o Ctrl+Z dela não mexe no desenho da Ana)
+  await c.page.locator('.tile--live').first().hover(jitter());
+  if (!(await c.page.locator('.fx-bar').getByRole('button', { name: 'Desfazer' }).isDisabled())) throw new Error('o Desfazer de quem não desenhou está ativo');
+  await c.page.keyboard.press('Control+z');
+  await c.page.waitForTimeout(800);
+  await Promise.all(neon(2));
+  log('  desfazer e refazer ok (atalhos e botões; borracha e traço; cada um só o seu)');
   await a.page.mouse.move(5, 5);
   await shot(b.page, 'live-lapis-streamer');
   await a.page.locator('.tile--live').first().hover(jitter());

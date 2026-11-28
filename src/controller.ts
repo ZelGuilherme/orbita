@@ -1211,8 +1211,10 @@ function onRemoteFx(from: string, streamerId: string, fx: LiveFx) {
   if (streamerId !== s.meId && !s.watching[streamerId]) return;
   if (fx.kind === 'stroke') drawStroke(streamerId, from, fx.id, fx.points, fx);
   else if (fx.kind === 'erase') eraseDrawing(streamerId, fx.points, fx.size, fx.aspect);
-  else if (fx.kind === 'clear') clearDrawing(streamerId);
-  else emitFx({ streamerId, from, fx });
+  else if (fx.kind === 'clear') {
+    clearDrawing(streamerId);
+    resetSteps(streamerId);
+  } else if (fx.kind === 'laser' || fx.kind === 'laser-off') emitFx({ streamerId, from, fx });
 }
 
 function sendFx(streamerId: string, fx: LiveFx): boolean {
@@ -1281,7 +1283,54 @@ function flushStroke() {
 export function beginStroke(streamerId: string, x: number, y: number) {
   endStroke();
   stroke = { streamerId, id: randomId(10), pending: [], timer: 0, look: penLook() };
+  stepTaken(streamerId);
   extendStroke(x, y);
+}
+
+// ───────────────────────── desfazer e refazer ─────────────────────────
+
+const MAX_STEPS = 50;
+
+/** Um passo meu novo (traço ou passada de borracha): dá para desfazer; o refazer some. */
+function stepTaken(streamerId: string) {
+  setApp((s) => {
+    const cur = s.fxSteps[streamerId] ?? { undo: 0, redo: 0 };
+    return { fxSteps: { ...s.fxSteps, [streamerId]: { undo: Math.min(MAX_STEPS, cur.undo + 1), redo: 0 } } };
+  });
+}
+
+function resetSteps(streamerId: string) {
+  setApp((s) => {
+    if (!s.fxSteps[streamerId]) return s;
+    const fxSteps = { ...s.fxSteps };
+    delete fxSteps[streamerId];
+    return { fxSteps };
+  });
+}
+
+/** Desfaz o meu último traço ou passada de borracha (o hub aplica e manda o desenho para todos). */
+export function undoDrawing(streamerId: string) {
+  const cur = getApp().fxSteps[streamerId];
+  if (!cur?.undo) return;
+  endStroke();
+  endErase();
+  if (!sendFx(streamerId, { kind: 'undo' })) return;
+  setApp((s) => ({ fxSteps: { ...s.fxSteps, [streamerId]: { undo: cur.undo - 1, redo: cur.redo + 1 } } }));
+}
+
+/** Refaz o último passo que eu desfiz. */
+export function redoDrawing(streamerId: string) {
+  const cur = getApp().fxSteps[streamerId];
+  if (!cur?.redo) return;
+  endStroke();
+  endErase();
+  if (!sendFx(streamerId, { kind: 'redo' })) return;
+  setApp((s) => ({ fxSteps: { ...s.fxSteps, [streamerId]: { undo: cur.undo + 1, redo: cur.redo - 1 } } }));
+}
+
+/** A barra de ferramentas de uma live apareceu (ou sumiu): ela vira o alvo do Ctrl+Z. */
+export function setFxTarget(streamerId: string | null) {
+  setApp({ fxTarget: streamerId });
 }
 
 /** Lápis: mais um ponto do traço atual (aparece na hora; vai para a rede a cada 30 ms). */
@@ -1299,7 +1348,17 @@ export function endStroke() {
   stroke = null;
 }
 
-let erasing: { streamerId: string; aspect: number; size: number; last: number[] | null; sentTail: number[] | null; pending: number[]; timer: number } | null = null;
+let erasing: {
+  streamerId: string;
+  /** Todas as mensagens desta passada viram um passo só no desfazer. */
+  gid: string;
+  aspect: number;
+  size: number;
+  last: number[] | null;
+  sentTail: number[] | null;
+  pending: number[];
+  timer: number;
+} | null = null;
 
 function flushErase() {
   if (!erasing) return;
@@ -1310,14 +1369,15 @@ function flushErase() {
     const chunk = erasing.pending.splice(0, 200);
     const points = erasing.sentTail ? [...erasing.sentTail, ...chunk] : chunk;
     erasing.sentTail = chunk.slice(-2);
-    sendFx(erasing.streamerId, { kind: 'erase', points, size: erasing.size, aspect: erasing.aspect });
+    sendFx(erasing.streamerId, { kind: 'erase', points, size: erasing.size, aspect: erasing.aspect, gid: erasing.gid });
   }
 }
 
 /** Borracha: começa a apagar (aspect = largura / altura da imagem da live). */
 export function beginErase(streamerId: string, x: number, y: number, aspect: number) {
   endErase();
-  erasing = { streamerId, aspect: Math.round(aspect * 1000) / 1000, size: getApp().pen.eraserSize, last: null, sentTail: null, pending: [], timer: 0 };
+  erasing = { streamerId, gid: randomId(10), aspect: Math.round(aspect * 1000) / 1000, size: getApp().pen.eraserSize, last: null, sentTail: null, pending: [], timer: 0 };
+  stepTaken(streamerId);
   extendErase(x, y);
 }
 
@@ -1345,7 +1405,10 @@ export function setPen(patch: Partial<PenPrefs>) {
 
 /** Apaga todos os desenhos da live (qualquer pessoa pode). */
 export function clearDrawings(streamerId: string) {
-  if (sendFx(streamerId, { kind: 'clear' })) clearDrawing(streamerId);
+  if (!sendFx(streamerId, { kind: 'clear' })) return;
+  clearDrawing(streamerId);
+  // apagar tudo não tem volta e zera o histórico
+  resetSteps(streamerId);
 }
 
 export const setTool = (tool: FxTool | null) => setApp((s) => ({ tool: s.tool === tool ? null : tool }));
@@ -1643,6 +1706,12 @@ function onKeyDown(e: KeyboardEvent) {
       setPushToTalk(true);
       return;
     }
+  }
+  if (!editable && (e.ctrlKey || e.metaKey) && !e.altKey && s.fxTarget && (e.code === 'KeyZ' || e.code === 'KeyY')) {
+    e.preventDefault();
+    if (e.code === 'KeyY' || e.shiftKey) redoDrawing(s.fxTarget);
+    else undoDrawing(s.fxTarget);
+    return;
   }
   if (e.repeat) return;
   for (const action of TOGGLES) {

@@ -1,6 +1,22 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
-import { ChevronDown, ChevronUp, Crosshair, Eraser, Pencil, Trash2 } from 'lucide-react';
-import { beginErase, beginStroke, clearDrawings, endErase, endStroke, extendErase, extendStroke, hideLaser, moveLaser, setFxBarHidden, setPen, setTool } from '../controller';
+import { ChevronDown, ChevronUp, Crosshair, Eraser, Pencil, Redo2, Trash2, Undo2 } from 'lucide-react';
+import {
+  beginErase,
+  beginStroke,
+  clearDrawings,
+  endErase,
+  endStroke,
+  extendErase,
+  extendStroke,
+  hideLaser,
+  moveLaser,
+  redoDrawing,
+  setFxBarHidden,
+  setFxTarget,
+  setPen,
+  setTool,
+  undoDrawing,
+} from '../controller';
 import { ERASER_SIZE, onDrawing, onFx, PEN_SIZE, strokesOf } from '../lib/fx';
 import type { FxStroke, Member, PenStyle } from '../lib/protocol';
 import { useApp, type FxTool } from '../store';
@@ -417,6 +433,14 @@ export function FxBar({ streamerId }: { streamerId: string }) {
     return () => hideLaser(streamerId);
   }, [tool, streamerId]);
   const hidden = useApp((s) => s.fxBarHidden);
+  const steps = useApp((s) => s.fxSteps[streamerId]);
+  // esta live é o alvo do Ctrl+Z / Ctrl+Y enquanto a barra existir
+  useEffect(() => {
+    setFxTarget(streamerId);
+    return () => {
+      if (useApp.getState().fxTarget === streamerId) setFxTarget(null);
+    };
+  }, [streamerId]);
 
   // minimizada: só um botãozinho para trazer a barra de volta
   if (hidden) {
@@ -534,7 +558,13 @@ export function FxBar({ streamerId }: { streamerId: string }) {
       >
         <Eraser size={17} />
       </button>
-      <button type="button" className="fx-bar__btn" aria-label="Apagar tudo" data-tip="Apagar todos os desenhos" disabled={!hasDrawing} onClick={() => clearDrawings(streamerId)}>
+      <button type="button" className="fx-bar__btn" aria-label="Desfazer" data-tip="Desfazer o seu último desenho (Ctrl+Z)" disabled={!steps?.undo} onClick={() => undoDrawing(streamerId)}>
+        <Undo2 size={17} />
+      </button>
+      <button type="button" className="fx-bar__btn" aria-label="Refazer" data-tip="Refazer (Ctrl+Y)" disabled={!steps?.redo} onClick={() => redoDrawing(streamerId)}>
+        <Redo2 size={17} />
+      </button>
+      <button type="button" className="fx-bar__btn" aria-label="Apagar tudo" data-tip="Apagar todos os desenhos (não dá para desfazer)" disabled={!hasDrawing} onClick={() => clearDrawings(streamerId)}>
         <Trash2 size={17} />
       </button>
       <span className="fx-bar__sep" aria-hidden="true" />

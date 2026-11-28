@@ -114,6 +114,10 @@ export interface AppState {
   memberCard: { memberId: string; x: number; y: number } | null;
   /** Ferramenta sobre a live: laser aponta, lápis desenha, borracha apaga um pedaço. */
   tool: FxTool | null;
+  /** Desfazer/refazer: quantos passos meus dá para desfazer e refazer em cada live. */
+  fxSteps: Record<string, { undo: number; redo: number }>;
+  /** A live cuja barra de ferramentas está à mostra (alvo do Ctrl+Z / Ctrl+Y). */
+  fxTarget: string | null;
   /** Cor, tamanho e estilo do pincel e tamanho da borracha. */
   pen: PenPrefs;
   /** Largura do chat em px (null = padrão). */
@@ -182,6 +186,8 @@ const roomDefaults = () => ({
   audioBlocked: false,
   memberCard: null,
   tool: null,
+  fxSteps: {},
+  fxTarget: null,
   floatTipClosed: false,
   ownPreview: false,
   floating: false,

@@ -15,7 +15,7 @@ import {
   REACTIONS,
   RECONNECT_GRACE_MS,
 } from './config';
-import { addToStrokes, allowFx, eraseStrokes, newFxLimits, validFx, type FxLimits } from './fx';
+import { addToStrokes, allowFx, eraseStrokes, FxHistory, newFxLimits, validFx, type FxLimits } from './fx';
 import { HELLO_WINDOW_MS, helloPayload, KEY_FORMAT, verifyHello } from './identityKey';
 import { keepSignaling, openPeer } from './peer';
 import { sanitizeOrbit } from './orbitPath';
@@ -180,6 +180,8 @@ export class Hub {
   private fxLimits = new Map<string, FxLimits>();
   /** Desenhos do lápis em cada live, para quem começar a assistir depois. */
   private drawings = new Map<string, FxStroke[]>();
+  /** Desfazer e refazer: por live, o histórico de cada pessoa. */
+  private fxHistory = new Map<string, FxHistory>();
   private avatars = new Map<string, string>();
   private clipAt = new Map<string, number>();
   private statePending = false;
@@ -339,6 +341,8 @@ export class Hub {
     this.fxLimits.delete(id);
     this.clipAt.delete(id);
     this.drawings.delete(id);
+    this.fxHistory.delete(id);
+    for (const history of this.fxHistory.values()) history.forget(id);
     this.avatars.delete(id);
     if (announce) this.system(`**${member.name}** saiu da órbita.`);
     this.pushState();
@@ -402,7 +406,10 @@ export class Hub {
       }
       case 'presence':
         this.applyPresence(me, msg.presence);
-        if (!me.live) this.drawings.delete(me.id);
+        if (!me.live) {
+          this.drawings.delete(me.id);
+          this.fxHistory.delete(me.id);
+        }
         this.pushState();
         return;
       case 'profile':
@@ -420,15 +427,34 @@ export class Hub {
         let limits = this.fxLimits.get(me.id);
         if (!limits) this.fxLimits.set(me.id, (limits = newFxLimits()));
         if (!allowFx(limits, fx, Date.now())) return;
+        const history = () => {
+          let h = this.fxHistory.get(streamer.id);
+          if (!h) this.fxHistory.set(streamer.id, (h = new FxHistory()));
+          return h;
+        };
+        if (fx.kind === 'undo' || fx.kind === 'redo') {
+          // desfaz/refaz no desenho de verdade e manda o resultado inteiro para todo mundo
+          const strokes = this.drawings.get(streamer.id) ?? [];
+          const h = this.fxHistory.get(streamer.id);
+          if (!h || !(fx.kind === 'undo' ? h.undo(me.id, strokes) : h.redo(me.id, strokes))) return;
+          this.drawings.set(streamer.id, strokes);
+          this.broadcast({ t: 'fx:sync', streamerId: streamer.id, strokes } satisfies HubMsg);
+          return;
+        }
         if (fx.kind === 'stroke') {
           let strokes = this.drawings.get(streamer.id);
           if (!strokes) this.drawings.set(streamer.id, (strokes = []));
+          const isNew = !strokes.some((s) => s.from === me.id && s.id === fx.id);
           if (!addToStrokes(strokes, me.id, fx.id, fx.points, fx)) return;
+          if (isNew) history().strokeStarted(me.id, fx.id);
         } else if (fx.kind === 'erase') {
           const strokes = this.drawings.get(streamer.id);
+          const before = strokes ? [...strokes] : [];
           if (!strokes || !eraseStrokes(strokes, fx.points, fx.size, fx.aspect)) return;
+          history().erased(me.id, fx.gid ?? null, before, strokes);
         } else if (fx.kind === 'clear') {
           this.drawings.delete(streamer.id);
+          this.fxHistory.delete(streamer.id);
         }
         this.broadcast({ t: 'fx', from: me.id, streamerId: streamer.id, fx }, me.id);
         return;

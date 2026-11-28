@@ -57,7 +57,8 @@ import { Planet } from './Planet';
 import { cx, IconButton, useNow } from './ui';
 
 const EMPTY_MEMBERS: Member[] = [];
-const GROUP_WINDOW_MS = 7 * 60_000;
+/** Mensagens seguidas da mesma pessoa ficam juntas só dentro do mesmo minuto do relógio. */
+const sameMinute = (a: number, b: number) => Math.floor(a / 60_000) === Math.floor(b / 60_000);
 
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
 /** Imagens até este tamanho vão comprimidas no chat; acima disso (ou outros tipos), como arquivo. */
@@ -362,7 +363,8 @@ function MessageList({ roomName }: { roomName: string }) {
       !!prev.system ||
       !!message.system ||
       prev.authorId !== message.authorId ||
-      message.ts - prev.ts > GROUP_WINDOW_MS ||
+      // virou o minuto: a foto, o nome e a hora aparecem de novo
+      !sameMinute(prev.ts, message.ts) ||
       !sameDay(prev.ts, message.ts);
     const mine = message.authorId === meId;
     items.push(

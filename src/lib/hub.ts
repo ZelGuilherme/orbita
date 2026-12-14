@@ -37,7 +37,7 @@ import type {
   RejectReason,
   RoomState,
 } from './protocol';
-import { clampText, randomId, sanitizeColor, sanitizeName, sanitizeRoomName } from './util';
+import { brasiliaDay, clampText, keepsInChat, randomId, sanitizeColor, sanitizeName, sanitizeRoomName } from './util';
 import { PeerWire, type Wire } from './wire';
 
 /**
@@ -97,8 +97,11 @@ export function restoreRoom(saved: SavedRoom, hostId: string, hostName: string):
           .map((c) => ({ id: c.id.slice(0, 16), name: clampText(c.name, 40) || 'chat', type: c.type }))
       : createRoom(saved.code, saved.name, hostId).state.channels;
   const chatId = channels.find((c) => c.type === 'text')!.id;
-  // a órbita esvaziou: o chat recomeça limpo (cópias antigas ainda podem ter mensagens guardadas)
-  const messages: ChatMessage[] = [];
+  // volta o chat de hoje (meia-noite de Brasília limpa o resto) e as mensagens fixadas
+  const messages = (Array.isArray(saved.messages) ? saved.messages : [])
+    .filter((m) => m && typeof m.id === 'string' && typeof m.text === 'string' && typeof m.ts === 'number' && m.channelId === chatId)
+    .filter((m) => keepsInChat(m, now))
+    .slice(-MAX_MESSAGES_PER_CHANNEL + 1);
   messages.push({
     id: randomId(14),
     channelId: chatId,
@@ -181,6 +184,9 @@ export class Hub {
   private drawings = new Map<string, FxStroke[]>();
   /** Desfazer e refazer: por live, o histórico de cada pessoa. */
   private fxHistory = new Map<string, FxHistory>();
+  /** Dia (Brasília) do chat: quando vira, o chat é limpo (as fixadas ficam). */
+  private chatDay = brasiliaDay(Date.now());
+  private midnightTimer = 0;
   private avatars = new Map<string, string>();
   private clipAt = new Map<string, number>();
   private statePending = false;
@@ -203,6 +209,14 @@ export class Hub {
     peer.on('error', (err) => console.warn('[hub]', err.type, err.message));
     keepSignaling(peer, () => !this.stopped);
     this.heartbeat = window.setInterval(() => this.tick(), HEARTBEAT_MS);
+    // chat limpo toda meia-noite de Brasília (confere a cada 30 s; o PC pode ter dormido)
+    this.clearOldChat(false);
+    this.midnightTimer = window.setInterval(() => {
+      const today = brasiliaDay(Date.now());
+      if (today === this.chatDay) return;
+      this.chatDay = today;
+      this.clearOldChat(true);
+    }, 30_000);
     // quem veio de uma migração tem um tempo para se reconectar
     for (const member of this.state.members) if (member.reconnecting) this.startGrace(member.id);
   }
@@ -240,6 +254,7 @@ export class Hub {
     this.stopped = true;
     this.closing = true;
     clearInterval(this.heartbeat);
+    clearInterval(this.midnightTimer);
     this.graceTimers.forEach((timer) => clearTimeout(timer));
     this.graceTimers.clear();
     for (const client of this.clients) {
@@ -641,6 +656,16 @@ export class Hub {
     if (!message || (message.authorId !== me.id && me.id !== this.state.hostId)) return;
     this.messages = this.messages.filter((m) => m !== message);
     this.broadcast({ t: 'chat:delete', id: message.id, channelId: message.channelId });
+  }
+
+  /** Apaga do chat o que não é de hoje (Brasília), menos as fixadas, para todo mundo. */
+  private clearOldChat(announce: boolean) {
+    const now = Date.now();
+    const old = this.messages.filter((m) => !keepsInChat(m, now));
+    if (!old.length) return;
+    this.messages = this.messages.filter((m) => keepsInChat(m, now));
+    for (const m of old) this.broadcast({ t: 'chat:delete', id: m.id, channelId: m.channelId });
+    if (announce) this.system('🌙 Meia-noite: o chat foi limpo (as mensagens fixadas ficam).');
   }
 
   /** Host: fixa ou solta uma mensagem (aparece na barra do topo do chat). */

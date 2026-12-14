@@ -65,6 +65,15 @@ export function roomInitials(name: string): string {
   return initials(`${list[0]} ${list[list.length - 1]}`, 2);
 }
 
+/**
+ * O dia de uma mensagem no horário de Brasília (UTC-3, sem horário de verão desde 2019), como
+ * "2026-12-13". O chat é limpo quando esse dia vira (meia-noite de Brasília).
+ */
+export const brasiliaDay = (ts: number) => new Date(ts - 3 * 3_600_000).toISOString().slice(0, 10);
+
+/** Fica no chat: mensagem de hoje (Brasília) ou fixada. */
+export const keepsInChat = (m: { ts: number; pinnedAt?: number }, now = Date.now()) => !!m.pinnedAt || brasiliaDay(m.ts) === brasiliaDay(now);
+
 export function formatTime(ts: number): string {
   return new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }

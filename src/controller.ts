@@ -505,8 +505,7 @@ function persistFixed(now = false) {
       bannedKeys: room.bannedKeys,
       locked: room.locked,
       listed: room.listed !== false,
-      // o chat some quando a órbita esvazia: a cópia não guarda mensagens
-      messages: [],
+      messages: s.messages,
       savedAt: Date.now(),
     });
     setApp({ fixedRooms: listFixedRooms() });
@@ -593,16 +592,6 @@ export function requestLeave() {
 }
 
 export const transferAndLeave = (memberId: string) => session?.transferAndLeave(memberId);
-
-/**
- * Telefone vermelho: sair da chamada é sair da órbita (não dá para ficar na sala sem estar na
- * chamada). Quem é host confirma antes (a coroa passa, ou a sala fecha se estiver sozinho).
- */
-export function hangUp() {
-  if (!session) return;
-  if (getApp().isHost) requestLeave();
-  else session.leave();
-}
 
 /** Host: fechar a sala para todo mundo (com confirmação). */
 export function requestEnd() {

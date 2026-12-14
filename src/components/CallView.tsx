@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import {
   joinCall,
-  hangUp,
+  leaveCall,
   openLive,
   saveClip,
   setOrbitHidden,
@@ -133,7 +133,7 @@ export function CallView() {
           <button type="button" className="btn btn--primary btn--lg" disabled={joining} onClick={() => void joinCall()}>
             {joining ? <LoaderCircle size={18} className="spin" /> : <Phone size={18} />} Entrar na chamada
           </button>
-          <span className="call__join-hint">Quem está na órbita entra na chamada sozinho. Se não entrou, tente de novo aqui.</span>
+          <span className="call__join-hint">Dá para conversar no chat e assistir lives sem entrar na chamada.</span>
         </div>
       )}
     </section>
@@ -610,7 +610,7 @@ function CallControls() {
               <ScreenShare />
             </button>
           )}
-          <button type="button" className="ctrl ctrl--leave" data-tip="Sair da órbita" aria-label="Sair da órbita" onClick={hangUp}>
+          <button type="button" className="ctrl ctrl--leave" data-tip="Sair da chamada" aria-label="Sair da chamada" onClick={() => leaveCall()}>
             <PhoneOff />
           </button>
         </div>

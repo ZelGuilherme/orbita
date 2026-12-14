@@ -954,15 +954,12 @@ async function orbitaFixa(opened) {
   await waitFor(b.page, () => [...document.querySelectorAll('.fixed-rooms .lobby-room')].some((el) => el.textContent.includes('Fixa da Ana') && el.textContent.includes('vazia')), null, 30_000);
   log('  sala vazia (a lista mostra "vazia"); a cópia ficou guardada com quem já tinha entrado');
 
-  // o Bruno (que só tinha entrado) reabre: mesma sala, chat limpo
+  // o Bruno (que só tinha entrado) reabre: volta com o chat do dia e a mensagem fixada
   await b.page.locator('.fixed-rooms .lobby-room', { hasText: 'Fixa da Ana' }).getByRole('button', { name: /Abrir|Reabrir/ }).click();
   await waitFor(b.page, (c) => window.__orbita.getApp().phase === 'room' && window.__orbita.getApp().code === c && window.__orbita.getApp().isHost, code, 40_000);
-  // a órbita tinha esvaziado: o chat recomeça limpo (sem a mensagem antiga nem a fixada)
-  await waitFor(b.page, () => !!document.querySelector('.messages')?.textContent?.includes('reabriu a órbita'), null, 10_000);
-  if (await b.page.evaluate(() => !!document.querySelector('.pinned-bar') || document.querySelector('.messages').textContent.includes('mensagem que tem que voltar'))) {
-    throw new Error('a órbita fixa reabriu com o chat antigo');
-  }
-  log('  Bruno reabriu a órbita pelo mesmo código, com o chat limpo');
+  // volta o chat do dia (o chat só é limpo à meia-noite de Brasília) e a mensagem fixada
+  await waitFor(b.page, () => document.querySelector('.pinned-bar')?.textContent?.includes('mensagem que tem que voltar'), null, 10_000);
+  log('  Bruno reabriu a órbita pelo mesmo código, com o chat do dia e a fixada');
   // na tela inicial da Ana, a órbita fixa aparece com 1 pessoa dentro e o botão vira "Entrar"
   await waitFor(
     a.page,
@@ -978,14 +975,13 @@ async function orbitaFixa(opened) {
   await waitFor(b.page, () => window.__orbita.getApp().net === 'connected' && !window.__orbita.getApp().isHost, null, 40_000);
   log('  a criadora chegou e recebeu a coroa de volta; Bruno continuou na sala');
 
-  // o telefone vermelho sai da órbita: a host confirma, a coroa passa para o Bruno e a chamada continua
+  // a host sai da chamada: a coroa passa para quem ficou nela e a chamada continua
   await waitFor(a.page, () => window.__orbita.getApp().inCall && window.__orbita.getApp().net === 'connected', null, 30_000);
   await waitFor(b.page, () => window.__orbita.getApp().inCall && window.__orbita.getApp().net === 'connected', null, 30_000);
-  await a.page.getByRole('button', { name: 'Sair da órbita' }).last().click();
-  await a.page.locator('.modal').getByRole('button', { name: 'Sair', exact: true }).click();
-  await waitFor(a.page, () => window.__orbita.getApp().phase === 'landing', null, 20_000);
+  await a.page.getByRole('button', { name: 'Sair da chamada' }).click();
   await waitFor(b.page, () => window.__orbita.getApp().isHost === true && window.__orbita.getApp().inCall, null, 40_000);
-  log('  o telefone vermelho levou a host para a tela inicial; Bruno virou host e a chamada continuou');
+  await waitFor(a.page, () => !window.__orbita.getApp().isHost && window.__orbita.getApp().net === 'connected', null, 40_000);
+  log('  a host saiu da chamada: Bruno virou host e a chamada continuou');
 }
 
 // ───────────────────────── execução ─────────────────────────

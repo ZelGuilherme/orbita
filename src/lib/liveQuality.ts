@@ -6,9 +6,11 @@
  * - o SDP já combina uma taxa inicial alta (x-google-start-bitrate), então a imagem começa
  *   na resolução escolhida;
  * - a resolução escolhida é mantida (com pouca banda cai a taxa de quadros, não a imagem);
- * - o codec padrão é o VP8. Nos testes, os codificadores por hardware (H.264/VP9 da Intel)
- *   estouravam a taxa e o controle de banda derrubava a qualidade; quem quiser testar outro
- *   codec escolhe em Configurações › Lives.
+ * - o codec automático usa o codificador da placa de vídeo quando o navegador diz que tem um
+ *   (VP9, senão H.264); sem placa, VP8. A live sai uma vez para cada espectador (P2P), então
+ *   no processador o custo multiplica: medido num notebook (1080p30, 3 espectadores), VP8 no
+ *   processador gastou 27% da máquina, VP9 na placa 6% (mantendo 30 quadros por segundo).
+ *   Quem preferir outro codec escolhe em Configurações › Lives.
  */
 
 export type VideoCodec = 'H264' | 'VP9' | 'AV1' | 'VP8';
@@ -61,4 +63,28 @@ export function tuneLiveSdp(sdp: string, bitrate: number, prefer?: VideoCodec | 
 export function availableCodecs(): VideoCodec[] {
   const list = RTCRtpSender.getCapabilities?.('video')?.codecs ?? [];
   return (['VP8', 'VP9', 'H264', 'AV1'] as const).filter((c) => list.some((x) => x.mimeType.toUpperCase() === `VIDEO/${c}`));
+}
+
+/**
+ * O codec com codificador na placa de vídeo (VP9, senão H.264), ou null para ficar no VP8.
+ * O H.264 só conta pelos perfis Main/High: o perfil básico quase nunca vai para a placa.
+ */
+export async function hardwareCodec(width: number, height: number, framerate: number, bitrate: number): Promise<VideoCodec | null> {
+  const caps = navigator.mediaCapabilities;
+  if (!caps?.encodingInfo) return null;
+  const tries: Array<[VideoCodec, string]> = [
+    ['VP9', 'video/VP9'],
+    ['H264', 'video/H264;packetization-mode=1;profile-level-id=640034'],
+    ['H264', 'video/H264;packetization-mode=1;profile-level-id=4d001f'],
+  ];
+  for (const [codec, contentType] of tries) {
+    if (!availableCodecs().includes(codec)) continue;
+    try {
+      const info = await caps.encodingInfo({ type: 'webrtc', video: { contentType, width, height, bitrate, framerate } } as MediaEncodingConfiguration);
+      if (info.supported && info.powerEfficient) return codec;
+    } catch {
+      /* navegador sem essa pergunta */
+    }
+  }
+  return null;
 }

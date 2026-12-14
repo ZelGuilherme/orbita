@@ -97,9 +97,8 @@ export function restoreRoom(saved: SavedRoom, hostId: string, hostName: string):
           .map((c) => ({ id: c.id.slice(0, 16), name: clampText(c.name, 40) || 'chat', type: c.type }))
       : createRoom(saved.code, saved.name, hostId).state.channels;
   const chatId = channels.find((c) => c.type === 'text')!.id;
-  const messages = (Array.isArray(saved.messages) ? saved.messages : [])
-    .filter((m) => m && typeof m.id === 'string' && typeof m.text === 'string' && typeof m.ts === 'number' && m.channelId === chatId)
-    .slice(-MAX_MESSAGES_PER_CHANNEL + 1);
+  // a órbita esvaziou: o chat recomeça limpo (cópias antigas ainda podem ter mensagens guardadas)
+  const messages: ChatMessage[] = [];
   messages.push({
     id: randomId(14),
     channelId: chatId,

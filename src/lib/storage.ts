@@ -73,7 +73,7 @@ export interface Settings {
   /** Aceitar laser e lápis dos espectadores nas minhas lives. */
   liveEffects: boolean;
   /** Codec de vídeo da live (auto = VP8). */
-  liveCodec: 'auto' | 'VP9' | 'H264' | 'AV1';
+  liveCodec: 'auto' | 'VP8' | 'VP9' | 'H264' | 'AV1';
   sounds: boolean;
   network: NetworkSettings;
   keybinds: Keybinds;

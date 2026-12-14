@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import {
   joinCall,
-  leaveCall,
+  hangUp,
   openLive,
   saveClip,
   setOrbitHidden,
@@ -49,6 +49,7 @@ import {
 } from '../controller';
 import { baseId } from '../lib/hub';
 import { comboLabel } from '../lib/keybinds';
+import { LIVE_PRESETS } from '../lib/media';
 import { MAX_VOLUME, VOLUME_STEP, volumeLabel } from '../lib/playback';
 import type { Member, RoomState } from '../lib/protocol';
 import { setApp, useApp, voiceChannelOf } from '../store';
@@ -132,7 +133,7 @@ export function CallView() {
           <button type="button" className="btn btn--primary btn--lg" disabled={joining} onClick={() => void joinCall()}>
             {joining ? <LoaderCircle size={18} className="spin" /> : <Phone size={18} />} Entrar na chamada
           </button>
-          <span className="call__join-hint">Dá para conversar no chat e assistir lives sem entrar na chamada.</span>
+          <span className="call__join-hint">Quem está na órbita entra na chamada sozinho. Se não entrou, tente de novo aqui.</span>
         </div>
       )}
     </section>
@@ -313,6 +314,7 @@ function Tile({ spec, big }: { spec: TileSpec; big?: boolean }) {
             {isMe && ' (você)'}
           </span>
           {spec.kind === 'live' && <span className="live-badge">AO VIVO</span>}
+          {isMe && live && <LiveAdjustBadge />}
           {live && (
             <span className="tile__viewers" title="Espectadores">
               <Eye size={13} /> {live.viewers}
@@ -389,6 +391,18 @@ function Tile({ spec, big }: { spec: TileSpec; big?: boolean }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Na minha live: a qualidade que está saindo, quando está abaixo da escolhida, e por quê. */
+function LiveAdjustBadge() {
+  const adjust = useApp((s) => s.liveAdjust);
+  if (!adjust) return null;
+  const why = [adjust.overloaded && 'seu computador estava sobrecarregado', adjust.crowd && '3 ou mais pessoas assistindo'].filter(Boolean).join(' e ');
+  return (
+    <span className="live-adjust" title={`A live baixou para ${LIVE_PRESETS[adjust.quality].label} porque ${why}. Volta sozinha quando folgar.`}>
+      {LIVE_PRESETS[adjust.quality].label}
+    </span>
   );
 }
 
@@ -596,7 +610,7 @@ function CallControls() {
               <ScreenShare />
             </button>
           )}
-          <button type="button" className="ctrl ctrl--leave" data-tip="Sair da chamada" aria-label="Sair da chamada" onClick={() => leaveCall()}>
+          <button type="button" className="ctrl ctrl--leave" data-tip="Sair da órbita" aria-label="Sair da órbita" onClick={hangUp}>
             <PhoneOff />
           </button>
         </div>

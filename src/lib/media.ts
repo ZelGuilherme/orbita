@@ -2,7 +2,7 @@ import type Peer from 'peerjs';
 import type { MediaConnection } from 'peerjs';
 import type { LiveQuality, Member, RoomState } from './protocol';
 import type { Settings } from './storage';
-import { tuneLiveSdp, type VideoCodec } from './liveQuality';
+import { hardwareCodec, tuneLiveSdp, type VideoCodec } from './liveQuality';
 import { browserNoiseSuppression, VoiceProcessor, voiceOptions } from './voice';
 
 /**
@@ -59,6 +59,8 @@ export interface MediaEvents {
   streams(voice: Record<string, MediaStream>, live: Record<string, MediaStream>): void;
   localSpeaking(on: boolean): void;
   liveViewers(count: number): void;
+  /** A live saiu abaixo da qualidade escolhida (null = voltou à escolhida). */
+  liveAdjusted(adjust: LiveAdjust | null): void;
   liveEnded(): void;
   liveDropped(streamerId: string): void;
   /** A live que eu assisto parou de chegar (imagem e som), embora a conexão não tenha fechado. */
@@ -68,6 +70,22 @@ export interface MediaEvents {
   /** Qualidade da conexão de voz com cada pessoa (a cada 2 s). */
   quality(links: Record<string, LinkQuality>): void;
 }
+
+/** Por que a live está abaixo da qualidade escolhida. */
+export interface LiveAdjust {
+  quality: LiveQuality;
+  /** O computador de quem transmite não estava dando conta. */
+  overloaded: boolean;
+  /** 3 ou mais pessoas assistindo. */
+  crowd: boolean;
+}
+
+/** Da melhor para a mais leve: o alívio desce um degrau por vez. */
+const QUALITY_STEPS: LiveQuality[] = ['1080p60', '1080p', '720p', '480p'];
+/** A partir de quantos espectadores a live desce um degrau. */
+const CROWD = 3;
+/** De quanto em quanto tempo confere se o computador dá conta. */
+const LOAD_CHECK_MS = 3_000;
 
 export interface LinkQuality {
   /** Tempo de ida e volta em ms (null = ainda sem medida). */
@@ -160,6 +178,13 @@ export class MediaEngine {
   private liveOpts: LiveOptions = { quality: '720p', audio: true, motion: true };
   /** Codec escolhido nas configurações (null = VP8). */
   private liveCodec: VideoCodec | null = null;
+  /** Degraus que o alívio desceu (o computador não dava conta). */
+  private liveRelief = 0;
+  /** A qualidade que está saindo agora (pode estar abaixo da escolhida). */
+  private liveEffective: LiveQuality | null = null;
+  private loadTimer = 0;
+  private load = { overloaded: 0, calm: 0, changedAt: 0, recoverMs: 60_000 };
+  private encodeStats = new WeakMap<RTCPeerConnection, { frames: number; time: number }>();
   private destroyed = false;
 
   constructor(
@@ -472,7 +497,10 @@ export class MediaEngine {
   async startLive(opts: LiveOptions): Promise<LiveCapture> {
     const stream = await this.capture(opts);
     const codec = this.settings().liveCodec;
-    this.liveCodec = codec === 'auto' ? null : codec;
+    const preset = LIVE_PRESETS[opts.quality];
+    // automático: a placa de vídeo comprime (bem mais leve); sem placa, VP8
+    this.liveCodec = codec === 'auto' ? await hardwareCodec(preset.width, preset.height, preset.fps, preset.bitrate) : codec === 'VP8' ? null : codec;
+    console.info('[live] codec:', this.liveCodec ?? 'VP8');
     if (this.destroyed || !this.myVoice) {
       stream.getTracks().forEach((t) => t.stop());
       throw new Error('Você saiu da chamada.');
@@ -497,20 +525,113 @@ export class MediaEngine {
   async updateLive(opts: Pick<LiveOptions, 'quality' | 'motion'>) {
     const stream = this.screenStream;
     if (!stream) return;
-    const preset = LIVE_PRESETS[opts.quality];
     const video = stream.getVideoTracks()[0];
+    const changed = opts.quality !== this.liveOpts.quality;
     this.liveOpts = { ...this.liveOpts, ...opts };
-    if (video) {
-      video.contentHint = opts.motion ? 'motion' : 'detail';
-      await video
-        .applyConstraints({
-          width: { ideal: preset.width },
-          height: { ideal: preset.height },
-          frameRate: { ideal: preset.fps, max: preset.fps },
-        })
-        .catch((err: unknown) => console.warn('[live] qualidade', err));
-    }
+    if (video) video.contentHint = opts.motion ? 'motion' : 'detail';
+    // qualidade escolhida de novo: o alívio recomeça do zero
+    if (changed) this.liveRelief = 0;
+    this.liveEffective = null;
+    this.applyEffective();
+  }
+
+  /** A qualidade que deve sair agora: a escolhida, menos um degrau com muita gente e o que o alívio desceu. */
+  private effectiveQuality(): LiveQuality {
+    const chosen = QUALITY_STEPS.indexOf(this.liveOpts.quality);
+    const crowd = this.liveOut.size >= CROWD ? 1 : 0;
+    return QUALITY_STEPS[Math.min(QUALITY_STEPS.length - 1, chosen + crowd + this.liveRelief)];
+  }
+
+  /** Aplica a qualidade efetiva na captura (uma vez, vale para todos os espectadores) e nos envios. */
+  private applyEffective() {
+    const video = this.screenStream?.getVideoTracks()[0];
+    if (!video) return;
+    const quality = this.effectiveQuality();
+    if (quality === this.liveEffective) return;
+    this.liveEffective = quality;
+    const preset = LIVE_PRESETS[quality];
+    void video
+      .applyConstraints({
+        width: { ideal: preset.width },
+        height: { ideal: preset.height },
+        frameRate: { ideal: preset.fps, max: preset.fps },
+      })
+      .catch((err: unknown) => console.warn('[live] qualidade', err));
     for (const call of this.liveOut.values()) if (call.peerConnection) this.tuneLive(call.peerConnection);
+    this.ev.liveAdjusted(
+      quality === this.liveOpts.quality ? null : { quality, overloaded: this.liveRelief > 0, crowd: this.liveOut.size >= CROWD },
+    );
+  }
+
+  /**
+   * Alívio: a cada poucos segundos, confere se a compressão está dando conta (o navegador diz
+   * quando o processador limita, e o tempo para comprimir cada quadro não pode passar de ~75% do
+   * tempo entre quadros). Dois sinais seguidos de aperto: desce um degrau. Folgado por um tempo:
+   * sobe um (se voltar a apertar logo, espera o dobro antes de tentar de novo).
+   */
+  private startLoadWatch() {
+    if (this.loadTimer) return;
+    this.load = { overloaded: 0, calm: 0, changedAt: Date.now(), recoverMs: 60_000 };
+    this.loadTimer = window.setInterval(() => void this.checkLoad(), LOAD_CHECK_MS);
+  }
+
+  private stopLoadWatch() {
+    window.clearInterval(this.loadTimer);
+    this.loadTimer = 0;
+    this.liveRelief = 0;
+    this.liveEffective = null;
+  }
+
+  private async checkLoad() {
+    if (!this.screenStream || !this.liveOut.size) return;
+    const fps = LIVE_PRESETS[this.liveEffective ?? this.liveOpts.quality].fps;
+    let tight = false;
+    for (const call of [...this.liveOut.values()]) {
+      const pc = call.peerConnection;
+      if (!pc || pc.connectionState !== 'connected') continue;
+      try {
+        const stats = await pc.getStats();
+        stats.forEach((r) => {
+          if (r.type !== 'outbound-rtp' || r.kind !== 'video') return;
+          if (r.qualityLimitationReason === 'cpu') tight = true;
+          const frames = Number(r.framesEncoded) || 0;
+          const time = Number(r.totalEncodeTime) || 0;
+          const prev = this.encodeStats.get(pc);
+          this.encodeStats.set(pc, { frames, time });
+          if (prev && frames - prev.frames >= 5) {
+            const msPerFrame = ((time - prev.time) * 1000) / (frames - prev.frames);
+            if (msPerFrame > 0.75 * (1000 / fps)) tight = true;
+          }
+        });
+      } catch {
+        /* conexão fechando */
+      }
+    }
+    const now = Date.now();
+    const load = this.load;
+    if (tight) {
+      load.calm = 0;
+      load.overloaded++;
+      if (load.overloaded >= 2 && now - load.changedAt > 8_000 && this.effectiveQuality() !== '480p') {
+        // apertou logo depois de subir: espera o dobro antes de tentar subir de novo
+        if (now - load.changedAt < 30_000) load.recoverMs = Math.min(10 * 60_000, load.recoverMs * 2);
+        this.liveRelief++;
+        load.overloaded = 0;
+        load.changedAt = now;
+        console.info('[live] computador sobrecarregado: desce para', this.effectiveQuality());
+        this.applyEffective();
+      }
+    } else {
+      load.overloaded = 0;
+      load.calm += LOAD_CHECK_MS;
+      if (this.liveRelief > 0 && load.calm >= load.recoverMs && now - load.changedAt >= load.recoverMs) {
+        this.liveRelief--;
+        load.calm = 0;
+        load.changedAt = now;
+        console.info('[live] folgou: sobe para', this.effectiveQuality());
+        this.applyEffective();
+      }
+    }
   }
 
   /** Liga/desliga o som da live. Devolve false se a captura veio sem áudio. */
@@ -582,6 +703,8 @@ export class MediaEngine {
     }
     this.screenStream = stream;
     this.liveOpts = opts;
+    this.liveEffective = null;
+    this.startLoadWatch();
     const sendVideo = video ?? this.blank();
     const sendAudio = this.liveAudioTrack(audio);
     if (!this.liveSend) {
@@ -640,6 +763,7 @@ export class MediaEngine {
   }
 
   stopLive() {
+    this.stopLoadWatch();
     for (const id of [...this.liveOut.keys()]) this.closeLiveOut(id, false);
     this.liveSend = null;
     if (this.liveMix?.source) {
@@ -683,8 +807,11 @@ export class MediaEngine {
       if (this.liveOut.get(viewerId) !== call) return;
       this.liveOut.delete(viewerId);
       this.ev.liveViewers(this.liveOut.size);
+      this.applyEffective();
     });
     this.ev.liveViewers(this.liveOut.size);
+    // com muita gente assistindo, a live desce um degrau
+    this.applyEffective();
   }
 
   private closeLiveOut(viewerId: string, notify = true) {
@@ -692,11 +819,14 @@ export class MediaEngine {
     if (!call) return;
     this.liveOut.delete(viewerId);
     safeClose(call);
-    if (notify) this.ev.liveViewers(this.liveOut.size);
+    if (notify) {
+      this.ev.liveViewers(this.liveOut.size);
+      this.applyEffective();
+    }
   }
 
   private tuneLive(pc: RTCPeerConnection) {
-    const preset = LIVE_PRESETS[this.liveOpts.quality];
+    const preset = LIVE_PRESETS[this.liveEffective ?? this.liveOpts.quality];
     for (const sender of pc.getSenders()) {
       if (sender.track?.kind === 'video') {
         // a resolução escolhida é mantida; com pouca banda, cai a taxa de quadros (e a nitidez)

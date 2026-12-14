@@ -847,16 +847,14 @@ function LiveTab() {
       <label className="field">
         <span>Codec de vídeo (avançado)</span>
         <select value={settings.liveCodec} onChange={(e) => updateSettings({ liveCodec: e.target.value as typeof settings.liveCodec })}>
-          <option value="auto">Automático (VP8) — recomendado</option>
-          {availableCodecs()
-            .filter((c) => c !== 'VP8')
-            .map((c) => (
+          <option value="auto">Automático (placa de vídeo, se tiver) — recomendado</option>
+          {availableCodecs().map((c) => (
               <option key={c} value={c}>
                 {c === 'H264' ? 'H.264' : c}
               </option>
             ))}
         </select>
-        <span className="hint">Vale na próxima live. Codecs com aceleração por hardware gastam menos processador, mas em algumas placas de vídeo a imagem fica pior.</span>
+        <span className="hint">Vale na próxima live. No automático, a live é comprimida pela placa de vídeo (VP9 ou H.264), que gasta bem menos processador; sem placa, VP8. Se a imagem ficar ruim na sua placa, escolha VP8.</span>
       </label>
     </>
   );

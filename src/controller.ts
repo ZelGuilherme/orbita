@@ -29,7 +29,7 @@ import {
 } from './lib/keybinds';
 import { mentionsName } from './lib/markdown';
 import { randomOrbit } from './lib/orbitPath';
-import { MediaEngine, type LiveOptions, type LiveSurface, type MediaEvents } from './lib/media';
+import { LIVE_PRESETS, MediaEngine, type LiveOptions, type LiveSurface, type MediaEvents } from './lib/media';
 import { openPeer, PeerOpenError } from './lib/peer';
 import { peekRoom } from './lib/fixedPeek';
 import { activity } from './lib/activity';
@@ -335,8 +335,14 @@ function mediaEvents(): MediaEvents {
         if (live) sendPresence({ live });
       }, 500);
     },
+    liveAdjusted: (adjust) => {
+      const before = getApp().liveAdjust;
+      setApp({ liveAdjust: adjust });
+      // avisa uma vez quando o computador começa a apertar
+      if (adjust?.overloaded && !before?.overloaded) toast(`Seu computador estava sobrecarregado: a live baixou para ${LIVE_PRESETS[adjust.quality].label} para não travar.`);
+    },
     liveEnded: () => {
-      setApp({ live: null, localScreen: null, liveSurface: null, floating: false });
+      setApp({ live: null, liveAdjust: null, localScreen: null, liveSurface: null, floating: false });
       sendPresence({ live: null });
       toast('Sua live foi encerrada.');
     },
@@ -499,7 +505,8 @@ function persistFixed(now = false) {
       bannedKeys: room.bannedKeys,
       locked: room.locked,
       listed: room.listed !== false,
-      messages: s.messages,
+      // o chat some quando a órbita esvazia: a cópia não guarda mensagens
+      messages: [],
       savedAt: Date.now(),
     });
     setApp({ fixedRooms: listFixedRooms() });
@@ -586,6 +593,16 @@ export function requestLeave() {
 }
 
 export const transferAndLeave = (memberId: string) => session?.transferAndLeave(memberId);
+
+/**
+ * Telefone vermelho: sair da chamada é sair da órbita (não dá para ficar na sala sem estar na
+ * chamada). Quem é host confirma antes (a coroa passa, ou a sala fecha se estiver sozinho).
+ */
+export function hangUp() {
+  if (!session) return;
+  if (getApp().isHost) requestLeave();
+  else session.leave();
+}
 
 /** Host: fechar a sala para todo mundo (com confirmação). */
 export function requestEnd() {

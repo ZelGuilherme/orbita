@@ -1,3 +1,4 @@
+import type { LiveAdjust } from './lib/media';
 import { create } from 'zustand';
 import type { LinkQuality, LiveSurface } from './lib/media';
 import type { RoomPeek } from './lib/fixedPeek';
@@ -86,6 +87,8 @@ export interface AppState {
   pttDown: boolean;
   cameraOn: boolean;
   live: LiveInfo | null;
+  /** Minha live saindo abaixo da qualidade escolhida (alívio ou muita gente assistindo). */
+  liveAdjust: LiveAdjust | null;
   /** Estou gravando a chamada. */
   recording: { since: number; video: boolean } | null;
   liveSurface: LiveSurface | null;
@@ -170,6 +173,7 @@ const roomDefaults = () => ({
   pttDown: false,
   cameraOn: false,
   live: null,
+  liveAdjust: null,
   recording: null,
   liveSurface: null,
   localCamera: null,

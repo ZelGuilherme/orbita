@@ -1012,3 +1012,15 @@
   color: var(--text);
   border-color: var(--accent);
 }
+
+/* minha live abaixo da qualidade escolhida (alívio ou muita gente assistindo) */
+.live-adjust {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: help;
+}

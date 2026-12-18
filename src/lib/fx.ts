@@ -59,10 +59,15 @@ export function addToStrokes(strokes: FxStroke[], from: string, id: string, poin
   return true;
 }
 
-/** Id determinístico para um pedaço que sobrou de um traço cortado pela borracha. */
-function pieceId(from: string, id: string, start: number): string {
+/**
+ * Id determinístico para um pedaço que sobrou de um traço cortado pela borracha. Entram o
+ * começo, o fim e os pontos do pedaço: cortar o mesmo traço duas vezes não pode repetir o id
+ * (o começo do traço sempre dava o mesmo, e dois riscos com o mesmo id deixavam um "fantasma"
+ * na tela que nem "apagar tudo" tirava).
+ */
+function pieceId(from: string, id: string, start: number, points: number[]): string {
   let h = 2166136261;
-  const text = `${from}:${id}:${start}`;
+  const text = `${from}:${id}:${start}:${points.length}:${points.slice(0, 4).join(',')}:${points.slice(-4).join(',')}`;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return ('p' + (h >>> 0).toString(36) + start.toString(36)).slice(0, 16).padEnd(6, '0');
 }
@@ -157,8 +162,9 @@ export function eraseStrokes(strokes: FxStroke[], path: number[], size: number, 
     changed = true;
     pieces.forEach(([a, b], index) => {
       // o último pedaço mantém o id: se a pessoa ainda está desenhando, o traço continua nele
-      const id = index === pieces.length - 1 ? stroke.id : pieceId(stroke.from, stroke.id, a);
-      next.push({ ...stroke, id, origin: stroke.origin ?? stroke.id, points: pts.slice(a * 2, b * 2 + 2) });
+      const points = pts.slice(a * 2, b * 2 + 2);
+      const id = index === pieces.length - 1 ? stroke.id : pieceId(stroke.from, stroke.id, a, points);
+      next.push({ ...stroke, id, origin: stroke.origin ?? stroke.id, points });
     });
   }
   if (!changed) return false;

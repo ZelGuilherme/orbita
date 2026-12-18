@@ -111,6 +111,16 @@ function safeClose(call: MediaConnection) {
   }
 }
 
+/**
+ * Cancelamento de eco "completo" ('all', Chrome/Edge/Brave 13x+): cancela tudo o que sai dos
+ * alto-falantes, inclusive o som tocado pelo Web Audio (as vozes acima do volume original
+ * passam por ele). O comum (true) só cancela o som normal das chamadas e deixava eco.
+ */
+export function echoConstraint(on: boolean): ConstrainBoolean {
+  if (!on) return false;
+  return 'all' as unknown as ConstrainBoolean;
+}
+
 type Degradation = 'maintain-framerate' | 'maintain-resolution' | 'balanced';
 
 async function tuneSender(sender: RTCRtpSender, maxBitrate: number, maxFramerate?: number, degradation?: Degradation, live = false) {
@@ -987,7 +997,7 @@ export class MediaEngine {
   private async acquireMic(): Promise<MediaStreamTrack> {
     const s = this.settings();
     const base: MediaTrackConstraints = {
-      echoCancellation: s.echoCancellation,
+      echoCancellation: echoConstraint(s.echoCancellation),
       noiseSuppression: browserNoiseSuppression(s.noiseFilter),
       autoGainControl: s.autoGainControl,
       channelCount: 1,
@@ -998,8 +1008,14 @@ export class MediaEngine {
         audio: s.audioInputId ? { ...base, deviceId: { exact: s.audioInputId } } : base,
       });
     } catch (err) {
-      if (!s.audioInputId) throw err;
-      stream = await navigator.mediaDevices.getUserMedia({ audio: base });
+      if (err instanceof TypeError || (err instanceof DOMException && err.name === 'OverconstrainedError' && !s.audioInputId)) {
+        // navegador sem o cancelamento de eco "completo": usa o comum
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { ...base, echoCancellation: s.echoCancellation } });
+      } else {
+        if (!s.audioInputId) throw err;
+        // dispositivo escolhido sumiu: tenta o padrão do sistema
+        stream = await navigator.mediaDevices.getUserMedia({ audio: base });
+      }
     }
     const track = stream.getAudioTracks()[0];
     track.onended = () => {

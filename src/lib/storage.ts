@@ -93,6 +93,8 @@ export interface UiPrefs {
   peopleHidden: boolean;
   /** Barra de laser/lápis da live minimizada. */
   fxBarHidden: boolean;
+  /** Onde a barra de ferramentas foi arrastada (centro, de 0 a 1 dentro da live); null = embaixo, no meio. */
+  fxBarPos: { x: number; y: number } | null;
 }
 
 const PROFILE_KEY = 'orbita.profile.v1';
@@ -149,7 +151,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sounds: true,
   network: DEFAULT_NETWORK,
   keybinds: DEFAULT_KEYBINDS,
-  version: 4,
+  version: 5,
 };
 
 const NOISE_FILTERS: NoiseFilter[] = ['off', 'browser', 'rnnoise', 'gtcrn'];
@@ -223,6 +225,8 @@ export function loadSettings(): Settings {
     keybinds: sanitizeKeybinds(saved.keybinds),
     version: DEFAULT_SETTINGS.version,
   };
+  // versão 5: cancelamento de eco religado para todo mundo (agora no modo completo)
+  if ((saved.version ?? 1) < 5) settings.echoCancellation = true;
   // versão 3: transmitir o som da live voltou a ser o padrão para todo mundo
   if ((saved.version ?? 1) < 3) settings.liveAudio = true;
   // versão 4: todos os filtros de som ligados e a sensibilidade automática, para todo mundo
@@ -273,10 +277,18 @@ export function loadUiPrefs(): UiPrefs {
     peopleWidth: Number.isFinite(people) && people >= 180 ? people : null,
     peopleHidden: saved?.peopleHidden === true,
     fxBarHidden: saved?.fxBarHidden === true,
+    fxBarPos: fxBarPosOf(saved?.fxBarPos),
   };
 }
 
 export const saveUiPrefs = (prefs: UiPrefs) => write(UI_KEY, prefs);
+
+function fxBarPosOf(value: unknown): { x: number; y: number } | null {
+  const v = value as { x?: unknown; y?: unknown } | null;
+  const x = Number(v?.x);
+  const y = Number(v?.y);
+  return Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
+}
 
 export function loadPen(): PenPrefs {
   const saved = read<PenPrefs>(PEN_KEY) ?? {};

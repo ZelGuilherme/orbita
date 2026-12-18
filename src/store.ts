@@ -112,6 +112,8 @@ export interface AppState {
   /** Como a órbita aparece: 3D, 2D ou em anéis parados (guardado como 'line'). */
   /** Barra de laser/lápis da live minimizada. */
   fxBarHidden: boolean;
+  /** Onde a barra de ferramentas foi arrastada (null = embaixo, no meio). */
+  fxBarPos: { x: number; y: number } | null;
   localMutes: Record<string, boolean>;
   audioBlocked: boolean;
   memberCard: { memberId: string; x: number; y: number } | null;
@@ -217,6 +219,7 @@ export const useApp = create<AppState>()(() => ({
   peopleHidden: loadUiPrefs().peopleHidden,
   orbitHidden: loadUiPrefs().orbitHidden,
   fxBarHidden: loadUiPrefs().fxBarHidden,
+  fxBarPos: loadUiPrefs().fxBarPos,
   pen: loadPen(),
   updateReady: false,
   lobbyRooms: [],

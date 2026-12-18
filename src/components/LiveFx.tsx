@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
-import { ChevronDown, ChevronUp, Crosshair, Eraser, Pencil, Redo2, Trash2, Undo2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Crosshair, Eraser, GripVertical, Pencil, Redo2, Trash2, Undo2 } from 'lucide-react';
 import {
   beginErase,
   beginStroke,
@@ -12,6 +12,7 @@ import {
   moveLaser,
   redoDrawing,
   setFxBarHidden,
+  setFxBarPos,
   setFxTarget,
   setPen,
   setTool,
@@ -364,7 +365,16 @@ export function FxLayer({
     else if (was === 'laser') hideLaser(streamerId);
   };
 
-  const shapes = useMemo(() => strokes.map((s) => <StrokeShape key={`${s.from}:${s.id}`} stroke={s} w={box.width} h={box.height} />), [strokes, box.width, box.height]);
+  const shapes = useMemo(() => {
+    const seen = new Map<string, number>();
+    return strokes.map((s) => {
+      // ids repetidos ganham um número: a tela nunca confunde dois riscos (e não sobra fantasma)
+      const base = `${s.from}:${s.id}`;
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      return <StrokeShape key={n ? `${base}#${n}` : base} stroke={s} w={box.width} h={box.height} />;
+    });
+  }, [strokes, box.width, box.height]);
   const eraserPx = Math.max(6, (eraserSize * box.height) / 1080);
 
   return (
@@ -442,10 +452,63 @@ export function FxBar({ streamerId }: { streamerId: string }) {
     };
   }, [streamerId]);
 
-  // minimizada: só um botãozinho para trazer a barra de volta
+  const pos = useApp((s) => s.fxBarPos);
+  const place = pos ? ({ left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, bottom: 'auto', transform: 'translate(-50%, -50%)' } as const) : undefined;
+
+  /** Arrasta a barra pela alça (o centro fica dentro da live; ao soltar, grava). */
+  const drag = (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.button > 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const bar = e.currentTarget.closest('.fx-bar') as HTMLElement | null;
+    const tile = bar?.closest('.tile') as HTMLElement | null;
+    if (!bar || !tile) return;
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const b = bar.getBoundingClientRect();
+    const grabX = e.clientX - (b.left + b.width / 2);
+    const grabY = e.clientY - (b.top + b.height / 2);
+    let last: { x: number; y: number } | null = null;
+    const move = (ev: PointerEvent) => {
+      const t = tile.getBoundingClientRect();
+      const halfW = b.width / 2 / t.width;
+      const halfH = b.height / 2 / t.height;
+      const x = Math.min(1 - halfW, Math.max(halfW, (ev.clientX - grabX - t.left) / t.width));
+      const y = Math.min(1 - halfH, Math.max(halfH, (ev.clientY - grabY - t.top) / t.height));
+      last = { x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 };
+      setFxBarPos(last, false);
+    };
+    const up = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+      if (last) setFxBarPos(last);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  };
+  const grip = (
+    <span
+      className="fx-bar__grip"
+      role="button"
+      aria-label="Arrastar a barra de ferramentas"
+      data-tip="Arraste para mover (dois cliques: volta para baixo)"
+      onPointerDown={drag}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        setFxBarPos(null);
+      }}
+    >
+      <GripVertical size={14} />
+    </span>
+  );
+
+  // minimizada: só um botãozinho para trazer a barra de volta (a ferramenta continua ligada)
   if (hidden) {
     return (
-      <div className="fx-bar fx-bar--min" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+      <div className="fx-bar fx-bar--min" style={place} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+        {grip}
         <button type="button" className="fx-bar__show" aria-label="Mostrar as ferramentas (laser, lápis…)" data-tip="Ferramentas (laser, lápis…)" onClick={() => setFxBarHidden(false)}>
           <ChevronUp size={13} />
         </button>
@@ -454,7 +517,8 @@ export function FxBar({ streamerId }: { streamerId: string }) {
   }
 
   return (
-    <div className="fx-bar" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+    <div className="fx-bar" style={place} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+      {grip}
       {tool === 'pencil' && (
         <div className="fx-opts" role="group" aria-label="Pincel">
           <div className="fx-opts__row">

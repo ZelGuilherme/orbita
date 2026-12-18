@@ -54,7 +54,7 @@ import {
   type KeyAction,
 } from '../lib/keybinds';
 import { availableCodecs } from '../lib/liveQuality';
-import { LIVE_PRESETS, type LiveSurface } from '../lib/media';
+import { echoConstraint, LIVE_PRESETS, type LiveSurface } from '../lib/media';
 import { parseIceServers } from '../lib/peer';
 import type { LiveQuality } from '../lib/protocol';
 import { DEFAULT_NETWORK, type NoiseFilter } from '../lib/storage';
@@ -66,6 +66,7 @@ import { OrbitLogo } from './OrbitLogo';
 import { Planet } from './Planet';
 import { PlanetStudio } from './PlanetStudio';
 import { VoiceEffectPicker } from './SoundPanel';
+import { ZoomStage } from './ZoomStage';
 import { cx, IconButton, Modal, Switch } from './ui';
 
 export function Modals() {
@@ -540,7 +541,7 @@ function MicMeter({ threshold, monitor }: { threshold?: boolean; monitor?: boole
         stream = await navigator.mediaDevices.getUserMedia({
           audio: {
             deviceId: audioInputId ? { ideal: audioInputId } : undefined,
-            echoCancellation,
+            echoCancellation: echoConstraint(echoCancellation),
             noiseSuppression: browserNs,
             autoGainControl,
             channelCount: 1,
@@ -1249,6 +1250,37 @@ function RoomModal({ onClose }: { onClose: () => void }) {
 
 // ───────────────────────── outros ─────────────────────────
 
+/**
+ * Baixa a imagem do chat como PNG: as imagens viajam comprimidas (WebP, que muitos programas não
+ * abrem); o PNG abre em qualquer lugar e não perde mais qualidade.
+ */
+async function downloadAsPng(src: string, name: string) {
+  const fileName = `${name.replace(/\.[a-z0-9]{2,5}$/i, '') || 'imagem'}.png`;
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    canvas.getContext('2d')!.drawImage(img, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('sem imagem');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  } catch {
+    // não deu para converter: baixa como veio
+    const a = document.createElement('a');
+    a.href = src;
+    a.download = name;
+    a.click();
+  }
+}
+
 function ImageModal({ src, name, onClose }: { src: string; name: string; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1259,12 +1291,17 @@ function ImageModal({ src, name, onClose }: { src: string; name: string; onClose
   }, [onClose]);
   return (
     <div className="lightbox" onClick={onClose}>
-      <img src={src} alt={name} onClick={(e) => e.stopPropagation()} />
+      {/* roda do mouse (ou dois dedos) aproxima; arrastar move; dois cliques voltam ao normal */}
+      <div className="lightbox__stage" onClick={(e) => e.stopPropagation()}>
+        <ZoomStage toolActive={false}>
+          <img src={src} alt={name} draggable={false} />
+        </ZoomStage>
+      </div>
       <div className="lightbox__bar" onClick={(e) => e.stopPropagation()}>
         <span>{name}</span>
-        <a className="btn btn--sm" href={src} download={name}>
-          <Download size={14} /> Baixar
-        </a>
+        <button type="button" className="btn btn--sm" onClick={() => void downloadAsPng(src, name)}>
+          <Download size={14} /> Baixar (PNG)
+        </button>
         <button type="button" className="btn btn--sm" onClick={onClose}>
           <X size={14} /> Fechar
         </button>

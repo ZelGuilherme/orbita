@@ -481,3 +481,24 @@
   margin: 6px 2px;
   background: var(--line-2);
 }
+
+/* alça para arrastar a barra de ferramentas */
+.fx-bar__grip {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  align-self: stretch;
+  border-radius: 6px;
+  color: var(--text-3);
+  cursor: grab;
+  touch-action: none;
+}
+
+.fx-bar__grip:hover {
+  color: var(--text);
+  background: var(--bg-4);
+}
+
+.fx-bar__grip:active {
+  cursor: grabbing;
+}

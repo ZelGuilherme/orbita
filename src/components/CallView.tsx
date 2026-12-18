@@ -52,7 +52,9 @@ import { comboLabel } from '../lib/keybinds';
 import { LIVE_PRESETS } from '../lib/media';
 import { MAX_VOLUME, VOLUME_STEP, volumeLabel } from '../lib/playback';
 import type { Member, RoomState } from '../lib/protocol';
-import { setApp, useApp, voiceChannelOf } from '../store';
+import { getApp, setApp, useApp, voiceChannelOf } from '../store';
+
+const getAppTool = () => getApp().tool;
 import { canFloat, openFloating } from './Floating';
 import { FxBar, FxLayer } from './LiveFx';
 import { openMemberCard } from './MemberCard';
@@ -218,11 +220,17 @@ function Tile({ spec, big }: { spec: TileSpec; big?: boolean }) {
   const ownAspect = ownSettings?.width && ownSettings.height ? ownSettings.width / ownSettings.height : 16 / 9;
   const live = spec.kind === 'live' ? m.live : null;
   const effects = !!live && (live.effects || isMe);
-  const tileTool = !!big || focus === spec.id ? tool : null;
+  const isFullEarly = useFullscreen(ref);
+  // as ferramentas (laser, lápis, borracha) só funcionam com a live em tela cheia
+  const tileTool = isFullEarly && (!!big || focus === spec.id) ? tool : null;
+  // saiu da tela cheia: a ferramenta desliga
+  useEffect(() => {
+    if (!isFullEarly && getAppTool()) setApp({ tool: null });
+  }, [isFullEarly]);
 
   const clips = useApp((s) => s.settings.clips && s.inCall);
   const awake = useAwake(ref);
-  const isFull = useFullscreen(ref);
+  const isFull = isFullEarly;
 
   // tela cheia: só a live (ou a câmera), sem os planetas
   const fullscreen = () => {
@@ -378,7 +386,7 @@ function Tile({ spec, big }: { spec: TileSpec; big?: boolean }) {
         </div>
       )}
 
-      {live && showVideo && effects && (!isMe || floatTipClosed || floating || !canFloat()) && <FxBar streamerId={m.id} />}
+      {live && showVideo && effects && isFull && (!isMe || floatTipClosed || floating || !canFloat()) && <FxBar streamerId={m.id} />}
       {live && isMe && !floatTipClosed && !floating && canFloat() && (
         <div className="float-tip" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
           <span>Veja o laser e os desenhos por cima do jogo</span>

@@ -104,6 +104,17 @@ async function newUser(name, color, opened, viewport = { width: 1440, height: 90
 const waitFor = (page, fn, arg, timeout = 30_000) => page.waitForFunction(fn, arg, { timeout, polling: 250 });
 // os botões da live só aparecem com o mouse se mexendo: cada "hover" vai para um ponto um pouco diferente
 const jitter = () => ({ position: { x: 30 + Math.round(Math.random() * 160), y: 70 + Math.round(Math.random() * 90) } });
+// as ferramentas da live (laser, lápis, borracha) só funcionam em tela cheia
+const enterFull = async (page) => {
+  const tile = page.locator('.stage-featured .tile--live');
+  await tile.hover(jitter());
+  await tile.getByRole('button', { name: 'Tela cheia', exact: true }).click();
+  await waitFor(page, () => !!document.fullscreenElement?.classList.contains('tile--live'));
+};
+const exitFull = async (page) => {
+  await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+  await waitFor(page, () => !document.fullscreenElement);
+};
 const shot = (page, name) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
 const membersOf = (page) =>
   page.evaluate(() => {
@@ -515,6 +526,7 @@ async function chamadaCompleta(opened) {
 
   // zoom na live (só para quem deu zoom); com o lápis, o traço cai embaixo do cursor mesmo com zoom
   const liveTile = a.page.locator('.stage-featured .tile--live');
+  await enterFull(a.page);
   const tb = await liveTile.boundingBox();
   await a.page.mouse.move(tb.x + tb.width * 0.3, tb.y + tb.height * 0.35);
   for (let i = 0; i < 6; i++) await a.page.mouse.wheel(0, -240);
@@ -538,6 +550,11 @@ async function chamadaCompleta(opened) {
   await waitFor(a.page, () => !document.querySelector('.zoom-box.is-zoomed'));
   await a.page.getByRole('button', { name: /Apagar tudo/ }).click().catch(() => {});
   log('  zoom na live ok: só para quem deu zoom, o lápis desenha no lugar certo e o botão volta ao normal');
+  // fora da tela cheia, as ferramentas somem (e a ferramenta desliga)
+  await a.page.locator('.fx-bar').getByRole('button', { name: 'Lápis' }).click();
+  await exitFull(a.page);
+  await waitFor(a.page, () => !document.querySelector('.fx-bar') && window.__orbita.getApp().tool === null);
+  log('  fora da tela cheia não há ferramentas (e o lápis desligou ao sair)');
 
   // gravação: a Ana grava (vozes + a live do Bruno em destaque); todo mundo vê o aviso vermelho
   await a.page.getByRole('button', { name: 'Gravar a chamada' }).click();
@@ -602,6 +619,7 @@ async function chamadaCompleta(opened) {
       const m = el?.style.transform.match(/translate\(([\d.]+)cqw, ([\d.]+)cqh\)/);
       return m ? { x: Number(m[1]), y: Number(m[2]) } : null;
     });
+  await enterFull(a.page);
   await a.page.locator('.fx-bar').getByRole('button', { name: 'Laser' }).click();
   const stage = await a.page.locator('.tile--live .fx-stage').boundingBox();
   const at = (x, y) => [stage.x + stage.width * x, stage.y + stage.height * y];
@@ -664,26 +682,39 @@ async function chamadaCompleta(opened) {
   await a.page.locator('.fx-bar').getByRole('button', { name: 'Refazer' }).click(); // refaz a borracha
   await Promise.all(neon(2));
   // a Carla não desenhou nada: não tem o que desfazer (e o Ctrl+Z dela não mexe no desenho da Ana)
+  await enterFull(c.page);
   await c.page.locator('.tile--live').first().hover(jitter());
   if (!(await c.page.locator('.fx-bar').getByRole('button', { name: 'Desfazer' }).isDisabled())) throw new Error('o Desfazer de quem não desenhou está ativo');
   await c.page.keyboard.press('Control+z');
   await c.page.waitForTimeout(800);
   await Promise.all(neon(2));
   log('  desfazer e refazer ok (atalhos e botões; borracha e traço; cada um só o seu)');
+  // a borracha corta de novo o pedaço que já tinha sido cortado (antes, os nomes se repetiam e
+  // sobrava um risco "fantasma" que nem "apagar tudo" tirava)
+  await a.page.locator('.tile--live').first().hover(jitter());
+  if ((await a.page.evaluate(() => window.__orbita.getApp().tool)) !== 'eraser') await a.page.locator('.fx-bar').getByRole('button', { name: 'Borracha' }).click();
+  await a.page.mouse.move(...at(0.22, 0.32));
+  await a.page.mouse.down();
+  await a.page.mouse.move(...at(0.3, 0.2), { steps: 6 });
+  await a.page.mouse.up();
+  await Promise.all(neon(3));
+  log('  o mesmo risco cortado duas vezes virou três pedaços para todos');
   await a.page.mouse.move(5, 5);
   await shot(b.page, 'live-lapis-streamer');
   await a.page.locator('.tile--live').first().hover(jitter());
   await a.page.locator('.fx-bar').getByRole('button', { name: 'Apagar tudo' }).click();
   for (const u of [a, b, c]) await waitFor(u.page, () => !document.querySelector('.tile--live .fx-strokes path'), null, 10_000);
   log('  apagar tudo ok para todo mundo');
-  // a barra de ferramentas minimiza (e a ferramenta desliga) e volta com um clique
+  // a barra de ferramentas minimiza (a ferramenta continua ligada) e volta com um clique
   await a.page.locator('.tile--live').first().hover(jitter());
   await a.page.locator('.fx-bar').getByRole('button', { name: 'Lápis' }).click();
   await a.page.locator('.fx-bar').getByRole('button', { name: 'Minimizar as ferramentas' }).click();
-  await waitFor(a.page, () => !!document.querySelector('.fx-bar--min') && !document.querySelector('.fx-bar [aria-label="Lápis"]') && window.__orbita.getApp().tool === null);
+  await waitFor(a.page, () => !!document.querySelector('.fx-bar--min') && !document.querySelector('.fx-bar [aria-label="Lápis"]') && window.__orbita.getApp().tool === 'pencil');
   await a.page.getByRole('button', { name: /Mostrar as ferramentas/ }).click();
   await waitFor(a.page, () => !!document.querySelector('.fx-bar [aria-label="Lápis"]') && !document.querySelector('.fx-bar--min'));
-  log('  ferramentas da live minimizam e voltam');
+  log('  ferramentas da live minimizam (com o lápis ainda ligado) e voltam');
+  await exitFull(a.page);
+  await exitFull(c.page);
   await c.page.getByRole('button', { name: 'Parar de assistir' }).click().catch(() => {});
 
   // opções com a live no ar: qualidade e trocar a fonte, sem derrubar o espectador
@@ -697,6 +728,18 @@ async function chamadaCompleta(opened) {
   const stillWatching = await a.page.evaluate(() => [...document.querySelectorAll('.tile--live video')].some((v) => v.videoWidth > 0));
   if (!stillWatching) throw new Error('o espectador perdeu a live ao trocar a fonte');
   log('  live: qualidade e fonte trocadas no ar, espectador continuou assistindo');
+  // na lista da esquerda, quem está em live vai para o topo (acima da host)
+  const firstPerson = await a.page.evaluate(() => document.querySelector('.people .person')?.textContent ?? '');
+  if (!firstPerson.includes('Bruno')) throw new Error(`quem está em live deveria estar no topo da lista: ${firstPerson}`);
+  // o Bruno encerra a live e abre de novo: a Ana, que assistia, entra sozinha
+  const brunoTile = b.page.locator('.tile--live').first();
+  await brunoTile.hover(jitter());
+  await brunoTile.getByRole('button', { name: 'Encerrar live' }).click();
+  await waitFor(a.page, () => !window.__orbita.getApp().room?.members.some((m) => m.live), null, 15_000);
+  await b.page.getByRole('button', { name: 'Iniciar live' }).last().click();
+  await b.page.getByRole('button', { name: /Escolher o que transmitir/ }).click();
+  await waitFor(a.page, () => Object.keys(window.__orbita.getApp().watching).length === 1 && [...document.querySelectorAll('.stage-featured .tile--live video')].some((v) => v.videoWidth > 0), null, 30_000);
+  log('  quem está em live fica no topo da lista; a live reaberta voltou sozinha para quem assistia');
   await a.page.mouse.move(5, 5);
   await shot(a.page, 'chamada-live');
 

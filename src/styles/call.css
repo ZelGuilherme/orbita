@@ -1024,3 +1024,12 @@
   font-weight: 700;
   cursor: help;
 }
+
+/* dicas dos botões do canto direito da live: alinhadas pela direita (não ficam embaixo do chat) */
+@media (hover: hover) {
+  .tile__tools [data-tip]:not([data-tip='']):hover::after {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+}

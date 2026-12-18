@@ -72,6 +72,8 @@ let viewersTimer = 0;
 let initialized = false;
 let pendingJoin: string | null = null;
 const liveRetries = new Map<string, number>();
+/** Lives que eu assistia quando acabaram: se a pessoa abrir de novo, entro sozinho. */
+const resumeLive = new Set<string>();
 const watchTimers = new Map<string, number>();
 const fxLimits = newFxLimits();
 
@@ -239,10 +241,19 @@ function applyState(incoming: RoomState, meId: string, first: boolean) {
     if (!state.members.find((m) => m.id === id)?.live) {
       delete watching[id];
       watchingChanged = true;
+      // eu assistia e a live acabou: se ela voltar, entro sozinho
+      resumeLive.add(id);
     }
   }
   if (watchingChanged) patch.watching = watching;
   setApp(patch);
+  // a live que eu assistia voltou: entra de novo, já em destaque
+  for (const m of state.members) {
+    if (m.live && m.id !== meId && resumeLive.has(m.id) && !getApp().watching[m.id]) {
+      resumeLive.delete(m.id);
+      openLive(m.id);
+    }
+  }
 
   if (mine) media?.setMicEnabled(effectiveMic());
   if (s.inCall && !callId) leaveCall();
@@ -290,6 +301,7 @@ function onEnded(reason: EndReason) {
   watchTimers.forEach((timer) => clearTimeout(timer));
   watchTimers.clear();
   liveRetries.clear();
+  resumeLive.clear();
   resetRoomState();
   history.replaceState(null, '', location.pathname + location.search);
   const next = pendingJoin;
@@ -630,13 +642,19 @@ export async function shareInvite() {
 /** Grava as preferências da interface (chat, lista de pessoas, faixa de planetas, 3D). */
 function persistUi() {
   const s = getApp();
-  saveUiPrefs({ chatOpen: s.chatOpen, chatWidth: s.chatWidth, orbitHidden: s.orbitHidden, peopleWidth: s.peopleWidth, peopleHidden: s.peopleHidden, fxBarHidden: s.fxBarHidden });
+  saveUiPrefs({ chatOpen: s.chatOpen, chatWidth: s.chatWidth, orbitHidden: s.orbitHidden, peopleWidth: s.peopleWidth, peopleHidden: s.peopleHidden, fxBarHidden: s.fxBarHidden, fxBarPos: s.fxBarPos });
 }
 
-/** Minimiza ou mostra a barra de laser/lápis da live (fica salvo). Minimizando, a ferramenta desliga. */
+/** Minimiza ou mostra a barra de laser/lápis da live (fica salvo). A ferramenta continua ligada. */
 export function setFxBarHidden(fxBarHidden: boolean) {
-  setApp(fxBarHidden ? { fxBarHidden, tool: null } : { fxBarHidden });
+  setApp({ fxBarHidden });
   persistUi();
+}
+
+/** Arrastou a barra de ferramentas (null = volta para baixo, no meio). Grava ao soltar. */
+export function setFxBarPos(fxBarPos: { x: number; y: number } | null, save = true) {
+  setApp({ fxBarPos });
+  if (save) persistUi();
 }
 
 
@@ -1162,6 +1180,7 @@ export function watchLive(streamerId: string) {
 }
 
 export function unwatchLive(streamerId: string) {
+  resumeLive.delete(streamerId);
   media?.dropLive(streamerId);
   clearTimeout(watchTimers.get(streamerId));
   watchTimers.delete(streamerId);

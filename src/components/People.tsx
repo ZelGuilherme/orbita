@@ -20,6 +20,7 @@ import {
   Pencil,
   Settings,
   UserPlus,
+  Radio,
   Video,
   X,
 } from 'lucide-react';
@@ -100,8 +101,11 @@ export function People() {
   const [menu, setMenu] = useState(false);
   if (!room) return null;
   const callId = voiceChannelOf(room)?.id;
-  const inCall = room.members.filter((m) => !!callId && m.voiceChannelId === callId);
-  const others = room.members.filter((m) => !inCall.includes(m));
+  // quem está em live vai para o topo (acima do host); depois o host; depois por ordem de chegada
+  const rank = (m: Member) => (m.live ? 0 : m.id === room.hostId ? 1 : 2);
+  const ordered = [...room.members].sort((a, b) => rank(a) - rank(b) || a.joinedAt - b.joinedAt);
+  const inCall = ordered.filter((m) => !!callId && m.voiceChannelId === callId);
+  const others = ordered.filter((m) => !inCall.includes(m));
   const alone = room.members.length <= 1;
 
   return (
@@ -220,7 +224,7 @@ function InviteCard() {
 /** Uma linha por pessoa: só redesenha quando algo dessa pessoa muda (não a cada fala de outra). */
 const PersonRow = memo(function PersonRow({ member, host, me, speaking }: { member: Member; host: boolean; me: boolean; speaking: boolean }) {
   const muted = member.serverMuted || !member.micOn || member.deafened;
-  return (
+  const row = (
     <button type="button" className={cx('person', member.reconnecting && 'is-away')} onClick={(e) => openMemberCard(member.id, e.currentTarget)}>
       <Planet memberId={member.id} name={member.name} color={member.color} size={34} host={host} speaking={speaking} live={!!member.live} />
       <span className="person__text">
@@ -274,6 +278,18 @@ const PersonRow = memo(function PersonRow({ member, host, me, speaking }: { memb
         {member.deafened && <HeadphoneOff size={14} />}
       </span>
     </button>
+  );
+  if (!member.live || me) return row;
+  // passando o mouse em quem está em live: um balão para abrir a live
+  return (
+    <div className="person-wrap">
+      {row}
+      <div className="person__livepop" role="tooltip">
+        <button type="button" className="btn btn--live btn--sm" onClick={() => openLive(member.id)}>
+          <Radio size={14} /> Assistir live de {member.name}
+        </button>
+      </div>
+    </div>
   );
 });
 

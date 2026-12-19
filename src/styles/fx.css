@@ -502,3 +502,49 @@
 .fx-bar__grip:active {
   cursor: grabbing;
 }
+
+/* barra minimizada com ferramenta ligada: mostra qual */
+.fx-bar__show {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: auto;
+  min-width: 28px;
+  padding: 0 6px;
+}
+
+/* as opções (e as dicas) abrem para o lado certo, conforme onde a barra foi deixada */
+.fx-bar.opens-down .fx-opts {
+  bottom: auto;
+  top: calc(100% + 8px);
+}
+
+.fx-bar.opens-right .fx-opts {
+  left: 0;
+  transform: none;
+}
+
+.fx-bar.opens-left .fx-opts {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+@media (hover: hover) {
+  .fx-bar.opens-down [data-tip]:not([data-tip='']):hover::after {
+    bottom: auto;
+    top: calc(100% + 8px);
+  }
+
+  .fx-bar.opens-right [data-tip]:not([data-tip='']):hover::after {
+    left: 0;
+    transform: none;
+  }
+
+  .fx-bar.opens-left [data-tip]:not([data-tip='']):hover::after {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+}

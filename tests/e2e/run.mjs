@@ -713,6 +713,27 @@ async function chamadaCompleta(opened) {
   await a.page.getByRole('button', { name: /Mostrar as ferramentas/ }).click();
   await waitFor(a.page, () => !!document.querySelector('.fx-bar [aria-label="Lápis"]') && !document.querySelector('.fx-bar--min'));
   log('  ferramentas da live minimizam (com o lápis ainda ligado) e voltam');
+  // volta para o ponteiro: pelo botão e pelo botão direito em cima da live
+  const toolNow = () => a.page.evaluate(() => window.__orbita.getApp().tool);
+  if ((await toolNow()) !== 'pencil') await a.page.locator('.fx-bar').getByRole('button', { name: 'Lápis' }).click();
+  await a.page.locator('.fx-bar').getByRole('button', { name: 'Ponteiro' }).click();
+  if ((await toolNow()) !== null) throw new Error('o botão Ponteiro não desligou a ferramenta');
+  await a.page.locator('.fx-bar').getByRole('button', { name: 'Lápis' }).click();
+  const fxStage = await a.page.locator('.tile--live .fx-stage').boundingBox();
+  await a.page.mouse.click(fxStage.x + fxStage.width * 0.4, fxStage.y + fxStage.height * 0.4, { button: 'right' });
+  await waitFor(a.page, () => window.__orbita.getApp().tool === null, null, 5_000);
+  // barra no topo: as opções do lápis abrem para baixo
+  await a.page.evaluate(() => window.__orbita.setApp({ fxBarPos: { x: 0.5, y: 0.12 } }));
+  await a.page.locator('.tile--live').first().hover(jitter());
+  await a.page.locator('.fx-bar').getByRole('button', { name: 'Lápis' }).click();
+  const opensDown = await a.page.evaluate(() => {
+    const bar = document.querySelector('.fx-bar')?.getBoundingClientRect();
+    const opts = document.querySelector('.fx-opts')?.getBoundingClientRect();
+    return !!bar && !!opts && opts.top >= bar.bottom;
+  });
+  if (!opensDown) throw new Error('com a barra no topo, as opções não abriram para baixo');
+  await a.page.evaluate(() => window.__orbita.setApp({ fxBarPos: null, tool: null }));
+  log('  ponteiro pelo botão e pelo botão direito; com a barra no topo, as opções abrem para baixo');
   await exitFull(a.page);
   await exitFull(c.page);
   await c.page.getByRole('button', { name: 'Parar de assistir' }).click().catch(() => {});

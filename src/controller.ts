@@ -1438,6 +1438,9 @@ export function clearDrawings(streamerId: string) {
 
 export const setTool = (tool: FxTool | null) => setApp((s) => ({ tool: s.tool === tool ? null : tool }));
 
+/** Volta para o ponteiro (nenhuma ferramenta ligada). */
+export const dropTool = () => setApp({ tool: null });
+
 // ───────────────────────── host ─────────────────────────
 
 const admin = (action: AdminAction) => session?.send({ t: 'admin', action });

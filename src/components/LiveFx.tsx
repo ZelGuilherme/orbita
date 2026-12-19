@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
-import { ChevronDown, ChevronUp, Crosshair, Eraser, GripVertical, Pencil, Redo2, Trash2, Undo2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Crosshair, Eraser, GripVertical, MousePointer2, Pencil, Redo2, Trash2, Undo2 } from 'lucide-react';
 import {
   beginErase,
   beginStroke,
   clearDrawings,
+  dropTool,
   endErase,
   endStroke,
   extendErase,
@@ -391,6 +392,14 @@ export function FxLayer({
           if (eraserRef.current) eraserRef.current.style.opacity = '0';
         }}
         onClick={(e) => tool && e.stopPropagation()}
+        onContextMenu={(e) => {
+          if (!tool) return;
+          // botão direito com uma ferramenta ligada: volta para o ponteiro
+          e.preventDefault();
+          e.stopPropagation();
+          onUp();
+          dropTool();
+        }}
         onDoubleClick={(e) => tool && e.stopPropagation()}
       >
         <svg ref={trails} className="fx-draw fx-trails" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" />
@@ -453,6 +462,8 @@ export function FxBar({ streamerId }: { streamerId: string }) {
   }, [streamerId]);
 
   const pos = useApp((s) => s.fxBarPos);
+  // barra na parte de cima: as opções abrem para baixo; encostada num lado, abrem para o outro
+  const opens = cx(pos && pos.y < 0.5 && 'opens-down', pos && pos.x < 0.3 && 'opens-right', pos && pos.x > 0.7 && 'opens-left');
   const place = pos ? ({ left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, bottom: 'auto', transform: 'translate(-50%, -50%)' } as const) : undefined;
 
   /** Arrasta a barra pela alça (o centro fica dentro da live; ao soltar, grava). */
@@ -507,9 +518,21 @@ export function FxBar({ streamerId }: { streamerId: string }) {
   // minimizada: só um botãozinho para trazer a barra de volta (a ferramenta continua ligada)
   if (hidden) {
     return (
-      <div className="fx-bar fx-bar--min" style={place} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+      <div
+        className={cx('fx-bar fx-bar--min', opens)}
+        style={place}
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onContextMenu={(e) => {
+          if (!tool) return;
+          e.preventDefault();
+          dropTool();
+        }}
+      >
         {grip}
         <button type="button" className="fx-bar__show" aria-label="Mostrar as ferramentas (laser, lápis…)" data-tip="Ferramentas (laser, lápis…)" onClick={() => setFxBarHidden(false)}>
+          {tool === 'pencil' ? <Pencil size={12} /> : tool === 'eraser' ? <Eraser size={12} /> : tool === 'laser' ? <Crosshair size={12} /> : null}
           <ChevronUp size={13} />
         </button>
       </div>
@@ -517,8 +540,29 @@ export function FxBar({ streamerId }: { streamerId: string }) {
   }
 
   return (
-    <div className="fx-bar" style={place} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+    <div
+      className={cx('fx-bar', opens)}
+      style={place}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onContextMenu={(e) => {
+        if (!tool) return;
+        e.preventDefault();
+        dropTool();
+      }}
+    >
       {grip}
+      <button
+        type="button"
+        className={cx('fx-bar__btn', !tool && 'is-on')}
+        aria-label="Ponteiro"
+        aria-pressed={!tool}
+        data-tip="Ponteiro: sem ferramenta (ou botão direito na live)"
+        onClick={dropTool}
+      >
+        <MousePointer2 size={17} />
+      </button>
       {tool === 'pencil' && (
         <div className="fx-opts" role="group" aria-label="Pincel">
           <div className="fx-opts__row">
